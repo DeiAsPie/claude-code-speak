@@ -55,12 +55,13 @@ test('an unknown subcommand shows a usage message and starts no speech', async (
   expect(seen.runs).toEqual([])
 })
 
-test('/speak on and /speak off are known subcommands that ticket #8 fills: no usage message, no change', async ($, on) => {
+test('/speak on and /speak off answer with the new auto-speak value', async ($, on) => {
   const seen = machine(on)
   await startTurn($)
 
-  expect(await speak($, 'on')).toBe('/speak on is not built yet.')
-  expect(await speak($, 'off')).toBe('/speak off is not built yet.')
+  expect(await speak($, 'on')).toBe('Auto-speak is on: every reply is spoken.')
+  expect(await speak($, 'status')).toBe('Auto-speak is on.')
+  expect(await speak($, 'off')).toBe('Auto-speak is off: use /speak last to hear the last reply.')
   expect(await speak($, 'status')).toBe('Auto-speak is off.')
   expect(seen.spoken).toEqual([])
 })

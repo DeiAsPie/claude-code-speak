@@ -2,8 +2,8 @@ import type { EngineInterface } from 'claude-code'
 
 import { script } from './speech'
 
-/** The folder of the saved reply: XDG_STATE_HOME or HOME/.local/state, then speak-reply. An empty value counts as unset. */
-async function stateDir($: EngineInterface): Promise<string> {
+/** The private state folder of the mod: XDG_STATE_HOME or HOME/.local/state, then speak-reply. An empty value counts as unset. */
+export async function stateDir($: EngineInterface): Promise<string> {
   const state = await $.env.get('XDG_STATE_HOME')
   const base = state === undefined || state === '' ? `${(await $.env.get('HOME')) ?? ''}/.local/state` : state
   return `${base}/speak-reply`
