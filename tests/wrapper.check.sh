@@ -9,7 +9,9 @@ stop_script="${1:-$HOME/.local/bin/speak-stop}"
 work="$(mktemp --directory)"
 # pkill --full reads a regular expression: escape the path so only this check's processes match.
 work_pattern="$(printf '%s' "$work" | sed 's/[][\\.*^$+?(){}|]/\\&/g')"
-trap 'pkill --full "$work_pattern" 2>/dev/null || true; rm --recursive --force "$work"' EXIT
+# The pids of the helper processes the checks start themselves; the cleanup stops them if a check fails.
+own_pids=''
+trap 'for p in $own_pids; do kill "$p" 2>/dev/null || true; done; pkill --full "$work_pattern" 2>/dev/null || true; rm --recursive --force "$work"' EXIT
 
 log() { printf '%s\n' "$*"; }
 fail() { log "FAIL: $*"; exit 1; }
@@ -118,6 +120,7 @@ pass "pid file abc removed, exit 1"
 log "== 8. The mod stop script kills no process that is not a speech script"
 sleep 30 &
 other=$!
+own_pids="$own_pids $other"
 printf '%s\n' "$other" > "$pid_file"
 bash "$mod/scripts/speak-stop.sh" || fail "mod stop script exit $? with a stale pid file"
 kill -0 "$other" 2>/dev/null || fail "the stop script killed the process $other, which is not a speech script"
@@ -125,5 +128,17 @@ kill -0 "$other" 2>/dev/null || fail "the stop script killed the process $other,
 kill "$other"
 wait "$other" 2>/dev/null || true
 pass "process $other not killed, stale pid file removed"
+
+log "== 9. The mod stop script stops a speech of the old speak-reply script"
+# A harmless process of this check with speak-reply in its command line; the ": " keeps bash from an exec of sleep.
+bash -c 'sleep 30; :' speak-reply &
+old_script=$!
+own_pids="$own_pids $old_script"
+printf '%s\n' "$old_script" > "$pid_file"
+bash "$mod/scripts/speak-stop.sh" || fail "mod stop script exit $? with an old speak-reply pid"
+wait "$old_script" 2>/dev/null || true
+kill -0 "$old_script" 2>/dev/null && fail "the old speak-reply process $old_script still runs"
+[ ! -e "$pid_file" ] || fail "the pid file of the old speak-reply process is still there"
+pass "old speak-reply process $old_script stopped, pid file removed"
 
 log "ALL CHECKS PASSED"
