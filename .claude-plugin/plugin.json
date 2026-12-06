@@ -1,0 +1,32 @@
+{
+  "name": "speak",
+  "version": "0.1.0",
+  "description": "Speak a reply from a speaker control under its last block",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "voice": {
+      "type": "string",
+      "title": "Voice",
+      "description": "Voice file name without .onnx; empty means the first voice found",
+      "default": ""
+    },
+    "speed": {
+      "type": "number",
+      "title": "Speed",
+      "description": "Piper length scale; 1.0 is normal, below 1.0 is faster",
+      "default": 1
+    },
+    "maxChars": {
+      "type": "number",
+      "title": "Maximum characters",
+      "description": "Cut a long reply at a sentence end; 0 means no cut",
+      "default": 0
+    },
+    "glyph": {
+      "type": "string",
+      "title": "Control glyph",
+      "description": "Label of the speaker control",
+      "default": "\ud83d\udd08"
+    }
+  }
+}

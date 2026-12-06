@@ -1,0 +1,196 @@
+# speak
+
+A Claude Code mod that reads a reply aloud with a local Piper voice.
+
+Under the last block of each finished reply, the mod shows a speaker control.
+Press it to hear the whole reply. Press it again to stop.
+Nothing speaks until you ask, unless you switch auto-speak on.
+
+The reply text stays on your machine. The mod calls no model and no service.
+
+## What you need
+
+- Claude Code 2.1.337 or later.
+- Linux with PipeWire. The mod plays audio with `pw-play`.
+- `bash` and `pkill` (procps).
+- Piper at `~/.local/bin/piper`.
+- One or more Piper voices in `~/.local/share/piper-voices`.
+- For `tests/wrapper.check.sh` only: the installed stop script at `~/.local/bin/speak-stop` (see [How the mod links to speak-stop](#how-the-mod-links-to-speak-stop)).
+
+## Install Piper
+
+Install the `piper-tts` package with uv. uv puts the `piper` command in `~/.local/bin`.
+
+```sh
+uv tool install piper-tts
+~/.local/bin/piper --help
+```
+
+## Install a voice
+
+A voice is two files: `<voice>.onnx` and `<voice>.onnx.json`.
+Put both files in `~/.local/share/piper-voices`. The mod does not download voices.
+You can find voices at https://huggingface.co/rhasspy/piper-voices.
+This example gets the `en_US-lessac-medium` voice:
+
+```sh
+mkdir --parents ~/.local/share/piper-voices
+cd ~/.local/share/piper-voices
+base=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium
+curl --location --fail --remote-name "$base/en_US-lessac-medium.onnx"
+curl --location --fail --remote-name "$base/en_US-lessac-medium.onnx.json"
+```
+
+The mod reads the sample rate from the `.onnx.json` file.
+
+## Install the mod
+
+Clone the repository:
+
+```sh
+git clone https://github.com/DeiAsPie/claude-code-speak.git ~/src/claude-code-speak
+```
+
+To try the mod in one session:
+
+```sh
+claude --plugin-dir ~/src/claude-code-speak
+```
+
+To load the mod in every session, put the folder in your skills folder.
+Claude Code loads a plugin in `~/.claude/skills/<name>` at the start of each session (`claude plugin init` makes new mods there).
+A symbolic link to the clone also works, but this is not verified in a live session:
+
+```sh
+ln --symbolic ~/src/claude-code-speak ~/.claude/skills/speak
+```
+
+## Use the mod
+
+- **Speaker control**: press the control under a reply to hear that reply. Press it again to stop.
+  While the reply speaks, the control shows a stop glyph. The control of an older reply speaks that older reply.
+- **Hint**: a click is a real press only in the fullscreen layout.
+  In other layouts, a dim hint `speak: /speak last` shows next to the control.
+
+The `/speak` command gives the same actions from the keyboard:
+
+| Command | Result |
+| --- | --- |
+| `/speak last` | Speak the last reply of this session. Its speaker control shows the stop glyph, and a press on it stops the speech. With no reply yet in this session, speak the saved last reply. |
+| `/speak on` | Switch auto-speak on: each new reply is spoken with no press. The value is kept between sessions. |
+| `/speak off` | Switch auto-speak off, and stop the speech that plays now. |
+| `/speak stop` | Stop the speech that plays now. |
+| `/speak status` | Show if auto-speak is on or off. `/speak` with no word does the same. |
+
+Only one reply speaks at a time. A new speech stops the old speech first.
+
+## Settings
+
+Change the settings in `/config`, or with `claude plugin configure speak`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `voice` | empty | The voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
+| `speed` | `1` | The Piper length scale. `1.0` is normal. A value below `1.0` is faster. |
+| `maxChars` | `0` | Cut a long reply at a sentence end, and then say "The rest is on screen." `0` means no cut. |
+| `glyph` | a speaker glyph | The label of the speaker control. |
+
+If the voice, Piper or `pw-play` is missing, the mod shows a toast and does not speak.
+
+## Stop speech
+
+You can stop speech in four ways:
+
+- Press the speaker control again.
+- Type `/speak stop` or `/speak off`.
+- Run `speak-stop` from a terminal.
+- Press a dictation shortcut that runs `speak-stop` first (for example, a Handy shortcut).
+
+## How the mod links to speak-stop
+
+Each speech runs as one small shell script, `scripts/speak-wrapper.sh`.
+It runs one Piper process into one `pw-play` process.
+The script writes its process id to this file:
+
+```text
+${XDG_RUNTIME_DIR:-/tmp}/speak-reply/pid
+```
+
+The folder is private (mode 0700) and the file is private (mode 0600).
+At exit, the script removes the file only if the file still holds its own process id.
+
+A stop script reads that file. It stops the child processes of that process id, then the process itself, and then removes the file.
+The mod uses its own copy, `scripts/speak-stop.sh`.
+The installed `speak-stop` command does the same steps, so it stops the speech of the mod too.
+The copy of the mod also does two checks: the file must hold a process id, and that process must be a speech script.
+If the process is not a speech script, the file is old: the copy removes it and stops nothing.
+The mod also stops a speech that the old `speak-reply` script started, because both use the same file.
+
+If you do not have `speak-stop` on this machine, link the copy from the mod:
+
+```sh
+ln --symbolic ~/src/claude-code-speak/scripts/speak-stop.sh ~/.local/bin/speak-stop
+```
+
+The mod saves the text of the last reply in `${XDG_STATE_HOME:-~/.local/state}/speak-reply/last-reply.txt`.
+Only you can read it (folder mode 0700, file mode 0600). `/speak last` reads this file only when the session has no reply yet.
+
+## Manual checks
+
+Do these checks in a live session after you install the mod. Use the fullscreen layout, so that a click is a real press.
+
+1. Press the speaker control under a reply. You hear the whole reply, and the control shows the stop glyph.
+2. Press the control again. The speech stops, and the control shows the speaker glyph again.
+3. Start a speech, then type `/speak stop`. The speech stops.
+4. Start a speech, then run `speak-stop` from a terminal. The speech stops.
+5. Start a speech, then press the Handy dictation shortcut. The speech stops before the recording starts.
+6. Ask for a long reply (more than 6000 characters) and press its control. You hear all of it. With `maxChars` set, the speech ends with "The rest is on screen."
+7. Get two replies in a row. Press the control of the first reply, then the control of the second reply. Only the second reply speaks.
+8. Type `/speak on`, then send one prompt. The reply speaks with no press. Type `/speak off` after the check.
+
+The automatic tests do not check these items in a live session:
+
+- Real audio from Piper and `pw-play`.
+- A real mouse click on the control.
+- The mod folder (`$.plugin.root`) that Claude Code gives the mod when it loads it.
+
+## Remove the old Stop hook
+
+Do this step only after the mod passes all the manual checks.
+
+An older setup speaks each reply with a Stop hook that runs `$HOME/.local/bin/speak-reply`.
+With that hook and auto-speak on, you hear each reply two times.
+This fish command removes only that Stop hook from `~/.claude/settings.json`.
+It keeps all other Stop hooks and all other settings.
+It first makes a backup named `settings.json.bak-<date>`.
+
+```fish
+set settings ~/.claude/settings.json
+set backup $settings.bak-(date +%Y%m%d-%H%M%S)
+cp --archive $settings $backup
+and jq --arg command '$HOME/.local/bin/speak-reply' 'if .hooks.Stop then .hooks.Stop |= map(if any(.hooks[]?; .command == $command) then (.hooks |= map(select(.command != $command))) | select(.hooks | length > 0) else . end) else . end' $settings >$settings.tmp
+and chmod --reference=$settings $settings.tmp
+and mv $settings.tmp $settings
+and echo "Removed the speak-reply Stop hook. Backup: $backup"
+```
+
+If a Stop group holds only the speak-reply hook, the command removes the whole group.
+To undo, copy the backup back to `~/.claude/settings.json`.
+
+## Tests
+
+Go to the mod folder first, then run the checks:
+
+```sh
+cd ~/src/claude-code-speak
+claude plugin validate .
+claude plugin test .
+bash tests/wrapper.check.sh
+bash tests/save-reply.check.sh
+```
+
+`tests/wrapper.check.sh` runs the speech script with a fake Piper and a fake player, and stops it with the installed `speak-stop`.
+
+## License
+
+GNU Affero General Public License, version 3. See `LICENSE`.
