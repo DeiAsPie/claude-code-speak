@@ -9,7 +9,7 @@ import { speechPlan } from './voices'
 const speaking = atom({ plugin: 'speak', key: 'speaking' } as const, null as string | null, { shape: 'speaking-1' })
 
 /** The path of a script of the mod. */
-async function script($: EngineInterface, name: string): Promise<string> {
+export async function script($: EngineInterface, name: string): Promise<string> {
   const root = (await $.process.hookEnv()).CLAUDE_PLUGIN_ROOT
   if (root === undefined) throw new Error('speak: CLAUDE_PLUGIN_ROOT is not set')
 

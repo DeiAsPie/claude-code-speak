@@ -90,6 +90,7 @@ export function bottoms(on: On, world: World = {}): Seen {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('command.register', () => ({ value: { command: 'speak' } }))
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? HOME : undefined }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: MOD_ROOT } }))
   on('ui.toast', (_, e) => {

@@ -19,6 +19,7 @@ function playingBottoms(on: On): { calls: string[] } {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('command.register', () => ({ value: { command: 'speak' } }))
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
   // One voice, Piper and the player are installed, so the speech plan is ready.
   on('fs.list', () => ({ value: [{ name: 'en_US-mike-medium.onnx', kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false }] }))
@@ -27,8 +28,8 @@ function playingBottoms(on: On): { calls: string[] } {
   on('ui.toast', () => ({ value: undefined }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/mod' } }))
   on('process.run', (_, e) => {
-    // The check for the player is not a stop: it ends no speech.
-    if (e.argv.join(' ').includes('command -v')) return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    // The check for the player and the save of the reply are not a stop: they end no speech.
+    if (e.argv.join(' ').includes('command -v') || e.argv[1] === '/mod/scripts/save-reply.sh') return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     calls.push(`run ${e.argv.join(' ')}`)
     for (const done of release) done()
     release = []
