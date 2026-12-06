@@ -34,6 +34,22 @@ export function parseSampleRate(json: string | undefined): number {
   }
 }
 
+/** The toast text when no voice can be chosen. */
+export function voiceMessage(choice: Exclude<VoiceChoice, { voice: string }>, dir: string, available: readonly string[]): string {
+  if (choice.error === 'none-installed') return `Speak: no voice found in ${dir}. Add a Piper voice: <voice>.onnx and <voice>.onnx.json.`
+
+  return `Speak: the voice "${choice.wanted}" is not in ${dir}. Voices found: ${available.length === 0 ? 'none' : available.join(', ')}.`
+}
+
+/** The toast text when Piper is missing. */
+export const piperMessage = (path: string): string => `Speak: Piper is not at ${path}. Install Piper there to hear a reply.`
+
+/** The player program, found through PATH. */
+export const PLAYER = 'pw-play'
+
+/** The toast text when the player is missing. */
+export const PLAYER_MESSAGE = `Speak: the player ${PLAYER} is not found. Install the PipeWire tools to hear a reply.`
+
 /** The Piper length scale from the speed setting: a number above 0, else 1.0. */
 export function parseSpeed(value: unknown): number {
   const speed = Number(value)
