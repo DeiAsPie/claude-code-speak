@@ -1,8 +1,8 @@
 import type { CommandRunResult, EngineInterface, On, PluginOptions } from 'claude-code'
 
-import { NO_SAVED_REPLY_TEXT, parseSpeakArgs, statusText, USAGE_TEXT } from '../../src/speak-args'
+import { AUTO_SPEAK_OFF_TEXT, AUTO_SPEAK_ON_TEXT, NO_SAVED_REPLY_TEXT, parseSpeakArgs, statusText, USAGE_TEXT } from '../../src/speak-args'
 import type { SpeakCommand } from '../../src/speak-args'
-import { getAutoSpeak } from '../auto-speak'
+import { getAutoSpeak, setAutoSpeak } from '../auto-speak'
 import { readLastReply } from '../saved-reply'
 import { startSpeech, stopSpeech } from '../speech'
 
@@ -25,15 +25,18 @@ async function run($: EngineInterface, command: SpeakCommand, options: PluginOpt
     case 'status':
       return statusText(await getAutoSpeak($))
     case 'on':
+      await setAutoSpeak($, true)
+      return AUTO_SPEAK_ON_TEXT
     case 'off':
-      // Ticket #8 builds auto-speak: it replaces this answer with setAutoSpeak and its own text.
-      return `/speak ${command.kind} is not built yet.`
+      await setAutoSpeak($, false)
+      await stopSpeech($)
+      return AUTO_SPEAK_OFF_TEXT
     case 'usage':
       return USAGE_TEXT
   }
 }
 
-/** The /speak command: last, stop and status; on and off come with ticket #8. */
+/** The /speak command: last, on, off, stop and status. */
 export const registerSpeakCommand = (on: On, options: PluginOptions): void => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'speak', description: 'Speak a reply: last, on, off, stop, status', argumentHint: 'last|on|off|stop|status' })

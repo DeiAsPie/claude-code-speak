@@ -9,6 +9,12 @@ export const USAGE_TEXT = 'Usage: /speak last | on | off | stop | status'
 /** The answer to /speak last when no reply is saved. */
 export const NO_SAVED_REPLY_TEXT = 'No saved reply yet.'
 
+/** The answer to /speak on. */
+export const AUTO_SPEAK_ON_TEXT = 'Auto-speak is on: every reply is spoken.'
+
+/** The answer to /speak off. */
+export const AUTO_SPEAK_OFF_TEXT = 'Auto-speak is off: use /speak last to hear the last reply.'
+
 /** The answer to /speak status. */
 export function statusText(isOn: boolean): string {
   return isOn ? 'Auto-speak is on.' : 'Auto-speak is off.'
