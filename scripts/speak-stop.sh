@@ -15,6 +15,9 @@ case "$pid" in
     ;;
 esac
 # A pid file left by a speech that ended can hold the pid of another process now: stop nothing, remove the file.
+# NOTE: this is a naive match: any substring of the command line counts, so an editor with speak-wrapper.sh open
+# also matches. Upgrade path: match the start of argv (the interpreter and the script path), or have the wrapper
+# write a process-start marker (the start time in /proc/$pid/stat) next to the pid and compare it here.
 if ! grep --quiet --text --extended-regexp 'speak-(wrapper|reply)' "/proc/$pid/cmdline" 2>/dev/null; then
   rm --force "$pid_file"
   exit 0
