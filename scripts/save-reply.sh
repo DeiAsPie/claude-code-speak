@@ -6,5 +6,7 @@ set -euo pipefail
 umask 077
 mkdir --parents "$1"
 chmod 700 "$1"
-cat > "$2"
+# Make the file private before the reply goes in, so the text is never in a wider file.
+touch "$2"
 chmod 600 "$2"
+cat > "$2"
