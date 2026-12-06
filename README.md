@@ -15,7 +15,6 @@ The reply text stays on your machine. The mod calls no model and no service.
 - `bash` and `pkill` (procps).
 - Piper at `~/.local/bin/piper`.
 - One or more Piper voices in `~/.local/share/piper-voices`.
-- For `tests/wrapper.check.sh` only: the installed stop script at `~/.local/bin/speak-stop` (see [How the mod links to speak-stop](#how-the-mod-links-to-speak-stop)).
 
 ## Install Piper
 
@@ -101,14 +100,16 @@ If the voice, Piper or `pw-play` is missing, the mod shows a toast and does not 
 
 ## Stop speech
 
-You can stop speech in four ways:
+You can stop speech in these ways:
 
 - Press the speaker control again.
 - Type `/speak stop` or `/speak off`.
-- Run `speak-stop` from a terminal.
-- Press a dictation shortcut that runs `speak-stop` first (for example, a Handy shortcut).
+- Start a new speech. A new speech stops the old speech first.
 
-## How the mod links to speak-stop
+If you stop speech from a shell shortcut, run `scripts/speak-stop.sh` from the plugin folder.
+A marketplace install puts the plugin folder at `~/.claude/plugins/cache/claude-code-speak/speak/<version>`.
+
+## How a speech stops
 
 Each speech runs as one small shell script, `scripts/speak-wrapper.sh`.
 It runs one Piper process into one `pw-play` process.
@@ -122,17 +123,10 @@ The folder is private (mode 0700) and the file is private (mode 0600).
 At exit, the script removes the file only if the file still holds its own process id.
 
 A stop script reads that file. It stops the child processes of that process id, then the process itself, and then removes the file.
-The mod uses its own copy, `scripts/speak-stop.sh`.
-The installed `speak-stop` command does the same steps, so it stops the speech of the mod too.
-The copy of the mod also does two checks: the file must hold a process id, and that process must be a speech script.
-If the process is not a speech script, the file is old: the copy removes it and stops nothing.
+The mod has its own stop script, `scripts/speak-stop.sh`.
+The stop script also does two checks: the file must hold a process id, and that process must be a speech script.
+If the process is not a speech script, the file is old: the stop script removes it and stops nothing.
 The mod also stops a speech that the old `speak-reply` script started, because both use the same file.
-
-If you do not have `speak-stop` on this machine, link the copy from the mod:
-
-```sh
-ln --symbolic ~/src/claude-code-speak/scripts/speak-stop.sh ~/.local/bin/speak-stop
-```
 
 The mod saves the text of the last reply in `${XDG_STATE_HOME:-~/.local/state}/speak-reply/last-reply.txt`.
 Only you can read it (folder mode 0700, file mode 0600). `/speak last` reads this file only when the session has no reply yet.
@@ -144,11 +138,10 @@ Do these checks in a live session after you install the mod. Use the fullscreen 
 1. Press the speaker control under a reply. You hear the whole reply, and the control shows the stop glyph.
 2. Press the control again. The speech stops, and the control shows the speaker glyph again.
 3. Start a speech, then type `/speak stop`. The speech stops.
-4. Start a speech, then run `speak-stop` from a terminal. The speech stops.
-5. Start a speech, then press the Handy dictation shortcut. The speech stops before the recording starts.
-6. Ask for a long reply (more than 6000 characters) and press its control. You hear all of it. With `maxChars` set, the speech ends with "The rest is on screen."
-7. Get two replies in a row. Press the control of the first reply, then the control of the second reply. Only the second reply speaks.
-8. Type `/speak on`, then send one prompt. The reply speaks with no press. Type `/speak off` after the check.
+4. Start a speech, then run `bash scripts/speak-stop.sh` from the plugin folder in a terminal. The speech stops.
+5. Ask for a long reply (more than 6000 characters) and press its control. You hear all of it. With `maxChars` set, the speech ends with "The rest is on screen."
+6. Get two replies in a row. Press the control of the first reply, then the control of the second reply. Only the second reply speaks.
+7. Type `/speak on`, then send one prompt. The reply speaks with no press. Type `/speak off` after the check.
 
 The automatic tests do not check these items in a live session:
 
@@ -191,7 +184,8 @@ bash tests/wrapper.check.sh
 bash tests/save-reply.check.sh
 ```
 
-`tests/wrapper.check.sh` runs the speech script with a fake Piper and a fake player, and stops it with the installed `speak-stop`.
+`tests/wrapper.check.sh` runs the speech script with a fake Piper and a fake player, and stops it with the stop script of the mod, `scripts/speak-stop.sh`.
+The checks need no script in `~/.local/bin`.
 
 ## License
 
