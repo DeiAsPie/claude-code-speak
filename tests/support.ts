@@ -114,3 +114,74 @@ export async function startTurn($: Engine, turnId = 't1'): Promise<void> {
 export async function completeTurn($: Engine, turnId = 't1', reason: 'answer' | 'aborted' = 'answer'): Promise<void> {
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: reason === 'aborted', turnId, reason })
 }
+
+/** The saved reply folder in the tests. */
+export const STATE_DIR = `${HOME}/.local/state/speak-reply`
+/** The saved last reply in the tests. */
+export const LAST_REPLY = `${STATE_DIR}/last-reply.txt`
+export const SAVE_SCRIPT = `${MOD_ROOT}/scripts/save-reply.sh`
+
+/** What the mod asked of the engine beneath it. */
+export type Machine = {
+  /** Text given to each speech wrapper, in order. */
+  spoken: string[]
+  /** Each command run to the end, as one line. */
+  runs: string[]
+  /** The fake disk: path to text. */
+  disk: Map<string, string>
+}
+
+const RUN_OK = { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+
+/**
+ * The engine beneath the mod: one voice, Piper and the player are installed.
+ * The save script writes the fake disk, and $.fs.read reads it.
+ */
+export function machine(on: On, env: Record<string, string> = { HOME }): Machine {
+  const seen: Machine = { spoken: [], runs: [], disk: new Map() }
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('command.register', () => ({ value: { command: 'speak' } }))
+  on('env.get', (_, e) => ({ value: env[e.name] }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: MOD_ROOT } }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('fs.list', () => ({ value: [{ name: 'en_US-mike-medium.onnx', kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false }] }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.read', (_, e) => {
+    if (e.path.endsWith('.onnx.json')) return { value: JSON.stringify({ audio: { sample_rate: 22050 } }) }
+    const found = seen.disk.get(e.path)
+    if (found === undefined) throw new Error(`ENOENT: ${e.path}`)
+    return { value: found }
+  })
+  on('process.run', (_, e) => {
+    if (e.argv.join(' ').includes('command -v')) return { value: RUN_OK }
+    seen.runs.push(e.argv.join(' '))
+    if (e.argv[1] === SAVE_SCRIPT) seen.disk.set(String(e.argv[3]), e.init?.stdin ?? '')
+    return { value: RUN_OK }
+  })
+  on('process.spawn', async function* (_, e) {
+    seen.spoken.push(e.input ?? '')
+    return { value: { code: 0, signal: null } }
+  })
+  return seen
+}
+
+/** Run /speak with its arguments; the text it shows. */
+export async function speak($: Engine, args: string): Promise<string | undefined> {
+  const answer = await $.command.run({ command: 'speak', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 100 } })
+  return answer.text
+}
+
+// The test runner has timers; the mod types hold no timer type.
+declare function setTimeout(done: () => void, ms: number): unknown
+
+/** Let the speech loop, which runs after the command returns, reach its end. */
+export const speechEnd = () => new Promise<void>(done => setTimeout(done, 20))
+
+/** One full turn of the main loop with one reply. */
+export async function reply($: Engine, turnId: string, uuid: string, value: string): Promise<void> {
+  await startTurn($, turnId)
+  await $.session.append(append(uuid, [text(value)]))
+  await completeTurn($, turnId)
+}
