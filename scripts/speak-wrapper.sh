@@ -2,9 +2,9 @@
 # Speak the text on standard input: one Piper process piped into one pw-play process.
 # Arguments: Piper program, voice model file, sample rate, Piper length scale. The mod reads them from the settings and the voice folder.
 #
-# The pid file contract, shared with the installed speak-stop script:
+# The pid file contract, shared with scripts/speak-stop.sh:
 # the wrapper writes its pid to ${XDG_RUNTIME_DIR:-/tmp}/speak-reply/pid (directory 0700, file 0600).
-# speak-stop sends SIGTERM to the children of that pid, then to the wrapper, then removes the file.
+# speak-stop.sh sends SIGTERM to the children of that pid, then to the wrapper, then removes the file.
 # Piper and the player must be direct children of the wrapper, so that pkill --parent reaches them.
 set -euo pipefail
 umask 077

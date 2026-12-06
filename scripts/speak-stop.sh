@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Stop the speech that plays now. Safe to run when nothing speaks.
-# The steps of the installed speak-stop script, plus two checks it does not do: the pid file must hold a plain
-# process id, and that process must be a speech script (speak-wrapper, or the old speak-reply); else the file is stale.
+# It stops the children of the pid in the pid file, then that process, then removes the file. Two checks come first:
+# the pid file must hold a plain process id, and that process must be a speech script (speak-wrapper, or the old
+# speak-reply); else the file is stale.
 set -euo pipefail
 pid_file="${XDG_RUNTIME_DIR:-/tmp}/speak-reply/pid"
 [ -f "$pid_file" ] || exit 0
