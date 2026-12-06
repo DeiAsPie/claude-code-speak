@@ -56,8 +56,8 @@ const RULES: Rule[] = [
 
 export function cleanForEar(raw: string): string {
   return RULES.reduce(
-    (text, [pattern, replacement]) =>
-      typeof replacement === 'string' ? text.replace(pattern, replacement) : text.replace(pattern, replacement),
+    // String.replace takes a string or a function; TypeScript has no overload for the union, so the cast picks one.
+    (text, [pattern, replacement]) => text.replace(pattern, replacement as string),
     raw,
   )
 }

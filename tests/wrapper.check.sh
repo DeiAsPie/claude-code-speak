@@ -6,8 +6,10 @@
 set -eu
 mod="$(cd "$(dirname "$0")/.." && pwd)"
 stop_script="${1:-$HOME/.local/bin/speak-stop}"
-work="$(mktemp -d)"
-trap 'pkill --full "$work" 2>/dev/null || true; rm -rf "$work"' EXIT
+work="$(mktemp --directory)"
+# pkill --full reads a regular expression: escape the path so only this check's processes match.
+work_pattern="$(printf '%s' "$work" | sed 's/[][\\.*^$+?(){}|]/\\&/g')"
+trap 'pkill --full "$work_pattern" 2>/dev/null || true; rm --recursive --force "$work"' EXIT
 
 log() { printf '%s\n' "$*"; }
 fail() { log "FAIL: $*"; exit 1; }
@@ -16,7 +18,7 @@ pass() { log "pass: $*"; }
 # A fake home: a fake Piper that records its text and plays forever, one fake voice.
 export HOME="$work/home"
 export XDG_RUNTIME_DIR="$work/run"
-mkdir -p "$HOME/.local/bin" "$HOME/.local/share/piper-voices" "$work/bin" "$XDG_RUNTIME_DIR"
+mkdir --parents "$HOME/.local/bin" "$HOME/.local/share/piper-voices" "$work/bin" "$XDG_RUNTIME_DIR"
 : > "$HOME/.local/share/piper-voices/fake.onnx"
 printf '{ "audio": { "sample_rate": 16000 } }\n' > "$HOME/.local/share/piper-voices/fake.onnx.json"
 cat > "$HOME/.local/bin/piper" <<EOF
@@ -53,16 +55,16 @@ start "First reply."
 w1=$started
 log "wrapper pid $w1, pid file holds $(cat "$pid_file")"
 log "chain of the wrapper:"; chain_of "$w1"
-[ "$(stat -c %a "$XDG_RUNTIME_DIR/speak-reply")" = 700 ] && pass "pid directory mode 700" || fail "pid directory mode $(stat -c %a "$XDG_RUNTIME_DIR/speak-reply")"
-[ "$(stat -c %a "$pid_file")" = 600 ] && pass "pid file mode 600" || fail "pid file mode $(stat -c %a "$pid_file")"
+[ "$(stat --format=%a "$XDG_RUNTIME_DIR/speak-reply")" = 700 ] && pass "pid directory mode 700" || fail "pid directory mode $(stat --format=%a "$XDG_RUNTIME_DIR/speak-reply")"
+[ "$(stat --format=%a "$pid_file")" = 600 ] && pass "pid file mode 600" || fail "pid file mode $(stat --format=%a "$pid_file")"
 sleep 0.2
 [ "$(cat "$work/piper.text")" = "First reply." ] && pass "fake Piper got the text" || fail "fake Piper got: $(cat "$work/piper.text")"
-grep -q -- "--model $HOME/.local/share/piper-voices/fake.onnx .*--length-scale 0.8 --output-raw" "$work/piper.args" && pass "fake Piper got: $(head -n 1 "$work/piper.args")" || fail "Piper args: $(cat "$work/piper.args")"
-grep -q -- "--rate=16000 --channels=1 --format=s16 -" "$work/player.args" && pass "fake player got: $(cat "$work/player.args")" || fail "player args"
+grep --quiet -- "--model $HOME/.local/share/piper-voices/fake.onnx .*--length-scale 0.8 --output-raw" "$work/piper.args" && pass "fake Piper got: $(head --lines=1 "$work/piper.args")" || fail "Piper args: $(cat "$work/piper.args")"
+grep --quiet -- "--rate=16000 --channels=1 --format=s16 -" "$work/player.args" && pass "fake player got: $(cat "$work/player.args")" || fail "player args"
 
 log "== 2. The installed stop script ($stop_script) ends the whole chain"
-piper1="$(pgrep --parent "$w1" --full "piper|sleep 300" | head -n 1)"
-player1="$(pgrep --parent "$w1" --full "pw-play|cat" | head -n 1)"
+piper1="$(pgrep --parent "$w1" --full "piper|sleep 300" | head --lines=1)"
+player1="$(pgrep --parent "$w1" --full "pw-play|cat" | head --lines=1)"
 log "Piper pid $piper1, player pid $player1"
 bash "$stop_script"
 wait "$w1" 2>/dev/null || log "wrapper exit code $?"
@@ -97,7 +99,7 @@ printf '999999\n' > "$pid_file"
 kill "$third"
 wait "$third" 2>/dev/null || true
 [ "$(cat "$pid_file" 2>/dev/null)" = 999999 ] && pass "pid file of another speech kept" || fail "pid file was removed or changed"
-rm -f "$pid_file"
+rm --force "$pid_file"
 
 log "== 6. A stop with no speech is safe"
 bash "$stop_script" && pass "installed stop script exit 0 with no pid file"

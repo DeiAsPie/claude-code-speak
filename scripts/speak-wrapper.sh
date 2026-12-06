@@ -6,7 +6,7 @@
 # the wrapper writes its pid to ${XDG_RUNTIME_DIR:-/tmp}/speak-reply/pid (directory 0700, file 0600).
 # speak-stop sends SIGTERM to the children of that pid, then to the wrapper, then removes the file.
 # Piper and the player must be direct children of the wrapper, so that pkill --parent reaches them.
-set -eu
+set -euo pipefail
 umask 077
 
 piper="$1"
@@ -16,21 +16,23 @@ speed="$4"
 run_dir="${XDG_RUNTIME_DIR:-/tmp}/speak-reply"
 pid_file="$run_dir/pid"
 
-text_file="$(mktemp)"
+text_file=""
 
 # At exit, remove the pid file only if it still holds this pid: a newer speech may own it now.
+# The trap is set before mktemp, so a stop between them leaves no text file.
 finish() {
-  rm -f "$text_file"
-  if [ "$(cat "$pid_file" 2>/dev/null || true)" = "$$" ]; then rm -f "$pid_file"; fi
+  if [ -n "$text_file" ]; then rm --force "$text_file"; fi
+  if [ "$(cat "$pid_file" 2>/dev/null || true)" = "$$" ]; then rm --force "$pid_file"; fi
 }
 trap finish EXIT
+text_file="$(mktemp)"
 # A stop that reaches only the wrapper also ends Piper and the player.
 trap 'pkill --parent $$ || true; exit 143' TERM INT HUP
 
-mkdir -p "$run_dir"
+mkdir --parents "$run_dir"
 chmod 700 "$run_dir"
 printf '%s\n' "$$" > "$pid_file.$$"
-mv -f "$pid_file.$$" "$pid_file"
+mv --force "$pid_file.$$" "$pid_file"
 
 cat > "$text_file"
 

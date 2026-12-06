@@ -33,8 +33,3 @@ export function keepRecent(list: readonly Reply[], reply: Reply, max = MAX_REPLI
 export function replyForRow(list: readonly Reply[], row: { requestId: string; text: string }): Reply | undefined {
   return list.find(r => r.lastBlockId === row.requestId) ?? list.findLast(r => r.lastBlockText === row.text)
 }
-
-/** The newest finished reply. */
-export function latestReply(list: readonly Reply[]): Reply | undefined {
-  return list.at(-1)
-}

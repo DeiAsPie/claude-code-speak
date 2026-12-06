@@ -5,8 +5,8 @@
 # Prints a log, and exits non-zero at the first failed check.
 set -eu
 mod="$(cd "$(dirname "$0")/.." && pwd)"
-work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+work="$(mktemp --directory)"
+trap 'rm --recursive --force "$work"' EXIT
 
 log() { printf '%s\n' "$*"; }
 fail() { log "FAIL: $*"; exit 1; }
