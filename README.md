@@ -45,25 +45,27 @@ The mod reads the sample rate from the `.onnx.json` file.
 
 ## Install the mod
 
-Clone the repository:
+Add the marketplace of this repository, and then install the mod from it:
+
+```sh
+claude plugin marketplace add DeiAsPie/claude-code-speak
+claude plugin install speak@claude-code-speak
+```
+
+Then show and set the settings of the mod (see [Settings](#settings)):
+
+```sh
+claude plugin configure speak
+```
+
+To try the mod in one session without an install, use a clone:
 
 ```sh
 git clone https://github.com/DeiAsPie/claude-code-speak.git ~/src/claude-code-speak
-```
-
-To try the mod in one session:
-
-```sh
 claude --plugin-dir ~/src/claude-code-speak
 ```
 
-To load the mod in every session, put the folder in your skills folder.
-Claude Code loads a plugin in `~/.claude/skills/<name>` at the start of each session (`claude plugin init` makes new mods there).
-A symbolic link to the clone also works, but this is not verified in a live session:
-
-```sh
-ln --symbolic ~/src/claude-code-speak ~/.claude/skills/speak
-```
+To update, run `claude plugin marketplace update claude-code-speak`. To uninstall, run `claude plugin uninstall speak`.
 
 ## Use the mod
 

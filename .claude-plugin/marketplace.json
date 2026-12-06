@@ -1,0 +1,17 @@
+{
+  "name": "claude-code-speak",
+  "owner": {
+    "name": "DeiAsPie"
+  },
+  "plugins": [
+    {
+      "name": "speak",
+      "source": "./",
+      "description": "Speaks a reply with a local Piper voice when you press the speaker control under its last block.",
+      "category": "productivity"
+    }
+  ],
+  "metadata": {
+    "description": "Claude Code marketplace for the speak mod, which reads a reply aloud with a local Piper voice."
+  }
+}
