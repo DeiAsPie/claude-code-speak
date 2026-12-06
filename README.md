@@ -15,6 +15,7 @@ The reply text stays on your machine. The mod calls no model and no service.
 - `bash` and `pkill` (procps).
 - Piper at `~/.local/bin/piper`.
 - One or more Piper voices in `~/.local/share/piper-voices`.
+- For `tests/wrapper.check.sh` only: the installed stop script at `~/.local/bin/speak-stop` (see [How the mod links to speak-stop](#how-the-mod-links-to-speak-stop)).
 
 ## Install Piper
 
@@ -56,7 +57,9 @@ To try the mod in one session:
 claude --plugin-dir ~/src/claude-code-speak
 ```
 
-To load the mod in every session, link the folder into your skills folder:
+To load the mod in every session, put the folder in your skills folder.
+Claude Code loads a plugin in `~/.claude/skills/<name>` at the start of each session (`claude plugin init` makes new mods there).
+A symbolic link to the clone also works, but this is not verified in a live session:
 
 ```sh
 ln --symbolic ~/src/claude-code-speak ~/.claude/skills/speak
@@ -92,7 +95,7 @@ Change the settings in `/config`, or with `claude plugin configure speak`.
 | `maxChars` | `0` | Cut a long reply at a sentence end, and then say "The rest is on screen." `0` means no cut. |
 | `glyph` | a speaker glyph | The label of the speaker control. |
 
-If the voice, Piper or `pw-play` is missing, the mod shows a message and does not speak.
+If the voice, Piper or `pw-play` is missing, the mod shows a toast and does not speak.
 
 ## Stop speech
 
@@ -119,6 +122,8 @@ At exit, the script removes the file only if the file still holds its own proces
 A stop script reads that file. It stops the child processes of that process id, then the process itself, and then removes the file.
 The mod uses its own copy, `scripts/speak-stop.sh`.
 The installed `speak-stop` command does the same steps, so it stops the speech of the mod too.
+The copy of the mod also does two checks: the file must hold a process id, and that process must be a speech script.
+If the process is not a speech script, the file is old: the copy removes it and stops nothing.
 The mod also stops a speech that the old `speak-reply` script started, because both use the same file.
 
 If you do not have `speak-stop` on this machine, link the copy from the mod:
@@ -174,7 +179,10 @@ To undo, copy the backup back to `~/.claude/settings.json`.
 
 ## Tests
 
+Go to the mod folder first, then run the checks:
+
 ```sh
+cd ~/src/claude-code-speak
 claude plugin validate .
 claude plugin test .
 bash tests/wrapper.check.sh
