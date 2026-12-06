@@ -20,7 +20,7 @@ async function lastReplyFile($: EngineInterface): Promise<string> {
  */
 export async function saveLastReply($: EngineInterface, text: string): Promise<void> {
   const dir = await stateDir($)
-  await $.process.run(['bash', await script($, 'save-reply.sh'), dir, await lastReplyFile($)], { stdin: text })
+  await $.process.run(['bash', script($, 'save-reply.sh'), dir, await lastReplyFile($)], { stdin: text })
 }
 
 /** Read the saved last reply. Undefined when the file is missing or holds no text. */

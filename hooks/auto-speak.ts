@@ -18,7 +18,7 @@ export async function getAutoSpeak($: EngineInterface): Promise<boolean> {
 /** Set auto-speak and keep it across sessions: the directory has mode 0700 and the file mode 0600. */
 export async function setAutoSpeak($: EngineInterface, isOn: boolean): Promise<void> {
   // save-reply.sh writes any private file from stdin, so it also stores the auto-speak flag.
-  await $.process.run(['bash', await script($, 'save-reply.sh'), await stateDir($), await autoSpeakFile($)], { stdin: isOn ? 'on' : 'off' })
+  await $.process.run(['bash', script($, 'save-reply.sh'), await stateDir($), await autoSpeakFile($)], { stdin: isOn ? 'on' : 'off' })
 }
 
 /** Called after each finished reply is kept: with auto-speak on, start its speech. One speaker at a time: startSpeech stops the old speech first. */

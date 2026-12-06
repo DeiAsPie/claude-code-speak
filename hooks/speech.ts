@@ -9,13 +9,13 @@ import { speechPlan } from './voices'
 const speaking = atom({ plugin: 'speak', key: 'speaking' } as const, null as string | null, { shape: 'speaking-1' })
 
 /** The path of a script of the mod. */
-export async function script($: EngineInterface, name: string): Promise<string> {
+export function script($: EngineInterface, name: string): string {
   return `${$.plugin.root}/scripts/${name}`
 }
 
 /** Stop the speech that plays now, with its whole process chain. It also stops a speech of the old speak-reply script. */
 export async function stopSpeech($: EngineInterface): Promise<void> {
-  await $.process.run(['bash', await script($, 'speak-stop.sh')])
+  await $.process.run(['bash', script($, 'speak-stop.sh')])
   await update($, speaking, () => null)
 }
 
@@ -32,7 +32,7 @@ export async function startSpeech($: EngineInterface, reply: { id: string; text:
   }
 
   await stopSpeech($)
-  const request = speechRequest(planned.plan, text, await script($, 'speak-wrapper.sh'))
+  const request = speechRequest(planned.plan, text, script($, 'speak-wrapper.sh'))
   await update($, speaking, () => reply.id)
   // The child lives as long as this loop, so the loop runs after the hook returns.
   void (async () => {
