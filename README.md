@@ -147,7 +147,7 @@ The automatic tests do not check these items in a live session:
 
 - Real audio from Piper and `pw-play`.
 - A real mouse click on the control.
-- The value of `CLAUDE_PLUGIN_ROOT` when Claude Code loads the mod.
+- The mod folder (`$.plugin.root`) that Claude Code gives the mod when it loads it.
 
 ## Remove the old Stop hook
 

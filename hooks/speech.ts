@@ -10,10 +10,7 @@ const speaking = atom({ plugin: 'speak', key: 'speaking' } as const, null as str
 
 /** The path of a script of the mod. */
 export async function script($: EngineInterface, name: string): Promise<string> {
-  const root = (await $.process.hookEnv()).CLAUDE_PLUGIN_ROOT
-  if (root === undefined) throw new Error('speak: CLAUDE_PLUGIN_ROOT is not set')
-
-  return `${root}/scripts/${name}`
+  return `${$.plugin.root}/scripts/${name}`
 }
 
 /** Stop the speech that plays now, with its whole process chain. It also stops a speech of the old speak-reply script. */

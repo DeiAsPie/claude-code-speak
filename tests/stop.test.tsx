@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine, TestBody } from 'claude-code/testing'
 
-import { append, completeTurn, row, startTurn, text } from './support'
+import { append, completeTurn, fromModRoot, row, startTurn, text } from './support'
 
 type On = Parameters<TestBody>[1]
 
@@ -26,17 +26,17 @@ function playingBottoms(on: On): { calls: string[] } {
   on('fs.read', () => ({ value: JSON.stringify({ audio: { sample_rate: 22050 } }) }))
   on('fs.exists', () => ({ value: true }))
   on('ui.toast', () => ({ value: undefined }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/mod' } }))
   on('process.run', (_, e) => {
+    const argv = fromModRoot(e.argv)
     // The check for the player and the save of the reply are not a stop: they end no speech.
-    if (e.argv.join(' ').includes('command -v') || e.argv[1] === '/mod/scripts/save-reply.sh') return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
-    calls.push(`run ${e.argv.join(' ')}`)
+    if (argv.join(' ').includes('command -v') || argv[1] === '/mod/scripts/save-reply.sh') return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    calls.push(`run ${argv.join(' ')}`)
     for (const done of release) done()
     release = []
     return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('process.spawn', async function* (_, e) {
-    calls.push(`spawn ${e.argv.join(' ')} <- ${e.input ?? ''}`)
+    calls.push(`spawn ${fromModRoot(e.argv).join(' ')} <- ${e.input ?? ''}`)
     await new Promise<void>(done => release.push(done))
     return { value: { code: 143, signal: null } }
   })

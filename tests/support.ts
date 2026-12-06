@@ -29,8 +29,13 @@ export type World = {
 export const HOME = '/home/u'
 /** The voice folder in the tests. */
 export const VOICE_DIR = `${HOME}/.local/share/piper-voices`
-/** The mod folder in the tests (CLAUDE_PLUGIN_ROOT). */
+/** The mod folder in the tests. */
 export const MOD_ROOT = '/mod'
+/**
+ * The command line with the real mod folder ($.plugin.root, the folder of the tests) shown as MOD_ROOT,
+ * so that a check does not depend on where the mod is.
+ */
+export const fromModRoot = (argv: readonly string[]): string[] => argv.map(arg => arg.replace(/^\/.*(?=\/scripts\/[\w-]+\.sh$)/, MOD_ROOT))
 /** A voice settings file with a sample rate. */
 export const voiceSettings = (sampleRate: number) => JSON.stringify({ audio: { sample_rate: sampleRate } })
 
@@ -82,7 +87,7 @@ export function bottoms(on: On, world: World = {}): Seen {
     return { value: e.path === `${HOME}/.local/bin/piper` ? world.hasPiper !== false : false }
   })
   on('process.run', (_, e) => {
-    seen.runs.push(e.argv)
+    seen.runs.push(fromModRoot(e.argv))
     const asksPlayer = e.argv.join(' ').includes('command -v pw-play')
     const exitCode = asksPlayer && world.hasPlayer === false ? 1 : 0
     return { value: { exitCode, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -92,13 +97,12 @@ export function bottoms(on: On, world: World = {}): Seen {
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('command.register', () => ({ value: { command: 'speak' } }))
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? HOME : undefined }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: MOD_ROOT } }))
   on('ui.toast', (_, e) => {
     seen.toasts.push(String((e as { text?: unknown }).text))
     return { value: undefined }
   })
   on('process.spawn', async function* (_, e) {
-    seen.spawns.push({ argv: e.argv, input: e.input })
+    seen.spawns.push({ argv: fromModRoot(e.argv), input: e.input })
     return { value: { code: 0, signal: null } }
   })
   return seen
@@ -144,7 +148,6 @@ export function machine(on: On, env: Record<string, string> = { HOME }): Machine
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('command.register', () => ({ value: { command: 'speak' } }))
   on('env.get', (_, e) => ({ value: env[e.name] }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: MOD_ROOT } }))
   on('ui.toast', () => ({ value: undefined }))
   on('fs.list', () => ({ value: [{ name: 'en_US-mike-medium.onnx', kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false }] }))
   on('fs.exists', () => ({ value: true }))
@@ -156,8 +159,9 @@ export function machine(on: On, env: Record<string, string> = { HOME }): Machine
   })
   on('process.run', (_, e) => {
     if (e.argv.join(' ').includes('command -v')) return { value: RUN_OK }
-    seen.runs.push(e.argv.join(' '))
-    if (e.argv[1] === SAVE_SCRIPT) seen.disk.set(String(e.argv[3]), e.init?.stdin ?? '')
+    const argv = fromModRoot(e.argv)
+    seen.runs.push(argv.join(' '))
+    if (argv[1] === SAVE_SCRIPT) seen.disk.set(String(argv[3]), e.init?.stdin ?? '')
     return { value: RUN_OK }
   })
   on('process.spawn', async function* (_, e) {
