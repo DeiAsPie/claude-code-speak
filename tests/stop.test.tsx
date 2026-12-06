@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine, TestBody } from 'claude-code/testing'
 
-import { append, completeTurn, fromModRoot, row, startTurn, text } from './support'
+import { append, completeTurn, fromModRoot, row, speak, startTurn, text } from './support'
 
 type On = Parameters<TestBody>[1]
 
@@ -85,4 +85,18 @@ test('a new speech stops the old one first (one speaker at a time)', async ($, o
   expect((await next.find({ type: 'Button', key: 'speak' }))?.text).toContain(STOP)
   await old.unmount()
   await next.unmount()
+})
+
+test('/speak last speaks the kept reply under its own id: its control shows the stop glyph, and a press stops it', async ($, on) => {
+  const { calls } = playingBottoms(on)
+  await reply($, 't1', 'b1', 'Only block.')
+  const control = await $.ui.mount(row('b1', 'Only block.'))
+
+  await speak($, 'last')
+  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toContain(STOP)
+
+  await control.press({ key: 'speak' })
+  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toContain(SPEAKER)
+  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Only block.', STOP_RUN])
+  await control.unmount()
 })

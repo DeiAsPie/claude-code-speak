@@ -1,3 +1,4 @@
+import { atom, read } from 'claude-code'
 import type { CommandRunResult, EngineInterface, On, PluginOptions } from 'claude-code'
 
 import { AUTO_SPEAK_OFF_TEXT, AUTO_SPEAK_ON_TEXT, NO_SAVED_REPLY_TEXT, parseSpeakArgs, statusText, USAGE_TEXT } from '../../src/speak-args'
@@ -5,6 +6,10 @@ import type { SpeakCommand } from '../../src/speak-args'
 import { getAutoSpeak, setAutoSpeak } from '../auto-speak'
 import { readLastReply } from '../saved-reply'
 import { startSpeech, stopSpeech } from '../speech'
+import type { Reply } from '../../types'
+
+// The state library reads each atom from a const of the file that uses it.
+const replies = atom({ plugin: 'speak', key: 'replies' } as const, [] as Reply[], { shape: 'replies-1' })
 
 /** The output of /speak: for the user only, never in a model request. */
 const shown = (text?: string): CommandRunResult => (text === undefined ? { isTextDisplayOnly: true } : { text, isTextDisplayOnly: true })
@@ -13,6 +18,13 @@ const shown = (text?: string): CommandRunResult => (text === undefined ? { isTex
 async function run($: EngineInterface, command: SpeakCommand, options: PluginOptions): Promise<string | undefined> {
   switch (command.kind) {
     case 'last': {
+      // The latest reply of this session speaks under its own id, so its control shows the stop glyph and a press stops it.
+      // The saved file, which another session can write, is used only when this session has no kept reply.
+      const kept = (await read($, replies)).at(-1)
+      if (kept !== undefined) {
+        await startSpeech($, kept, options)
+        return undefined
+      }
       const text = await readLastReply($)
       if (text === undefined) return NO_SAVED_REPLY_TEXT
       await startSpeech($, { id: 'last', text }, options)

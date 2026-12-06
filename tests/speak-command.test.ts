@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { HOME, machine, reply, speak, speechEnd, startTurn } from './support'
+import { HOME, LAST_REPLY, machine, reply, speak, speechEnd, startTurn } from './support'
 
 test('tracer bullet: /speak last speaks the latest reply', async ($, on) => {
   const seen = machine(on)
@@ -11,6 +11,28 @@ test('tracer bullet: /speak last speaks the latest reply', async ($, on) => {
   await speechEnd()
 
   expect(seen.spoken).toEqual(['Latest reply.'])
+})
+
+test('/speak last with no kept reply in this session speaks the saved file', async ($, on) => {
+  const seen = machine(on)
+  seen.disk.set(LAST_REPLY, 'Saved reply.')
+  await startTurn($)
+
+  await speak($, 'last')
+  await speechEnd()
+
+  expect(seen.spoken).toEqual(['Saved reply.'])
+})
+
+test('/speak last speaks the kept reply of this session, not a newer saved file of another session', async ($, on) => {
+  const seen = machine(on)
+  await reply($, 't1', 'b1', 'This session reply.')
+  seen.disk.set(LAST_REPLY, 'Other session reply.')
+
+  await speak($, 'last')
+  await speechEnd()
+
+  expect(seen.spoken).toEqual(['This session reply.'])
 })
 
 test('/speak last with no saved reply says so and starts no speech', async ($, on) => {

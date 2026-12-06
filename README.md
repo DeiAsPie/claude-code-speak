@@ -73,7 +73,7 @@ The `/speak` command gives the same actions from the keyboard:
 
 | Command | Result |
 | --- | --- |
-| `/speak last` | Speak the last reply. |
+| `/speak last` | Speak the last reply of this session. Its speaker control shows the stop glyph, and a press on it stops the speech. With no reply yet in this session, speak the saved last reply. |
 | `/speak on` | Switch auto-speak on: each new reply is spoken with no press. The value is kept between sessions. |
 | `/speak off` | Switch auto-speak off, and stop the speech that plays now. |
 | `/speak stop` | Stop the speech that plays now. |
@@ -128,7 +128,7 @@ ln --symbolic ~/src/claude-code-speak/scripts/speak-stop.sh ~/.local/bin/speak-s
 ```
 
 The mod saves the text of the last reply in `${XDG_STATE_HOME:-~/.local/state}/speak-reply/last-reply.txt`.
-Only you can read it (folder mode 0700, file mode 0600). `/speak last` reads this file.
+Only you can read it (folder mode 0700, file mode 0600). `/speak last` reads this file only when the session has no reply yet.
 
 ## Manual checks
 
