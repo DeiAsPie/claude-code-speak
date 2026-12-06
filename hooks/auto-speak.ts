@@ -1,4 +1,4 @@
-import type { EngineInterface, On, PluginOptions } from 'claude-code'
+import type { EngineInterface, PluginOptions } from 'claude-code'
 
 import type { Reply } from '../types'
 import { stateDir } from './saved-reply'
@@ -17,6 +17,7 @@ export async function getAutoSpeak($: EngineInterface): Promise<boolean> {
 
 /** Set auto-speak and keep it across sessions: the directory has mode 0700 and the file mode 0600. */
 export async function setAutoSpeak($: EngineInterface, isOn: boolean): Promise<void> {
+  // save-reply.sh writes any private file from stdin, so it also stores the auto-speak flag.
   await $.process.run(['bash', await script($, 'save-reply.sh'), await stateDir($), await autoSpeakFile($)], { stdin: isOn ? 'on' : 'off' })
 }
 
@@ -24,6 +25,3 @@ export async function setAutoSpeak($: EngineInterface, isOn: boolean): Promise<v
 export async function afterReply($: EngineInterface, reply: Reply, options: PluginOptions): Promise<void> {
   if (await getAutoSpeak($)) await startSpeech($, { id: reply.id, text: reply.text }, options)
 }
-
-/** Hooks of auto-speak: none, because collect calls afterReply after it keeps the reply. */
-export const registerAutoSpeak = (_on: On, _options: PluginOptions): void => {}
