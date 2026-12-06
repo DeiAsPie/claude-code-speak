@@ -1,7 +1,7 @@
-/** One /speak subcommand, or the usage message for an unknown one. */
-export type SpeakCommand = { kind: 'last' | 'on' | 'off' | 'stop' | 'status' } | { kind: 'usage' }
-
 const KINDS = ['last', 'on', 'off', 'stop', 'status'] as const
+
+/** One /speak subcommand, or the usage message for an unknown one. */
+export type SpeakCommand = { kind: (typeof KINDS)[number] } | { kind: 'usage' }
 
 /** The answer to an unknown subcommand. */
 export const USAGE_TEXT = 'Usage: /speak last | on | off | stop | status'
