@@ -13,11 +13,17 @@ export async function startSpeech($: EngineInterface, reply: { id: string; text:
   const text = prepareSpeech(reply.text, Number(options.maxChars))
   if (text === '') return
 
+  const planned = await speechPlan($, options)
+  if (!planned.ok) {
+    $.ui.toast(planned.message)
+    return
+  }
+
   await update($, speaking, () => reply.id)
   // The child lives as long as this loop, so the loop runs after the hook returns.
   void (async () => {
     try {
-      for await (const piece of $.process.spawn(speechRequest(speechPlan(options), text))) void piece
+      for await (const piece of $.process.spawn(speechRequest(planned.plan, text))) void piece
     } finally {
       await update($, speaking, now => (now === reply.id ? null : now))
     }
