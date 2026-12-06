@@ -2,6 +2,23 @@
   "name": "speak",
   "version": "0.1.0",
   "description": "Speak a reply from a speaker control under its last block",
+  "author": {
+    "name": "DeiAsPie"
+  },
+  "license": "AGPL-3.0-only",
+  "repository": "https://github.com/DeiAsPie/claude-code-speak",
+  "homepage": "https://github.com/DeiAsPie/claude-code-speak",
+  "keywords": [
+    "claude-code",
+    "mod",
+    "speech",
+    "text-to-speech",
+    "piper",
+    "voice"
+  ],
+  "engines": {
+    "claude-code": ">=2.1.337"
+  },
   "types": "./types/index.d.ts",
   "userConfig": {
     "voice": {
