@@ -1,0 +1,87 @@
+import { expect, test } from 'claude-code/testing'
+import type { Engine, TestBody } from 'claude-code/testing'
+
+import { append, completeTurn, row, startTurn, text } from './support'
+
+type On = Parameters<TestBody>[1]
+
+const SPEAKER = '\u{1F508}'
+const STOP = '\u{23F9}'
+
+/**
+ * Bottoms where a speech plays until a stop: the fake wrapper holds its process open
+ * until the stop script runs, as the real one does until speak-stop ends its chain.
+ * calls records each process the mod starts, in order.
+ */
+function playingBottoms(on: On): { calls: string[] } {
+  const calls: string[] = []
+  let release: (() => void)[] = []
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+  // One voice, Piper and the player are installed, so the speech plan is ready.
+  on('fs.list', () => ({ value: [{ name: 'en_US-mike-medium.onnx', kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false }] }))
+  on('fs.read', () => ({ value: JSON.stringify({ audio: { sample_rate: 22050 } }) }))
+  on('fs.exists', () => ({ value: true }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/mod' } }))
+  on('process.run', (_, e) => {
+    // The check for the player is not a stop: it ends no speech.
+    if (e.argv.join(' ').includes('command -v')) return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    calls.push(`run ${e.argv.join(' ')}`)
+    for (const done of release) done()
+    release = []
+    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('process.spawn', async function* (_, e) {
+    calls.push(`spawn ${e.argv.join(' ')} <- ${e.input ?? ''}`)
+    await new Promise<void>(done => release.push(done))
+    return { value: { code: 143, signal: null } }
+  })
+  return { calls }
+}
+
+async function reply($: Engine, turnId: string, uuid: string, value: string): Promise<void> {
+  await startTurn($, turnId)
+  await $.session.append(append(uuid, [text(value)]))
+  await completeTurn($, turnId)
+}
+
+const STOP_RUN = 'run bash /mod/scripts/speak-stop.sh'
+
+test('a second press stops the speech; the label shows a stop glyph while speech plays', async ($, on) => {
+  const { calls } = playingBottoms(on)
+  await reply($, 't1', 'b1', 'Only block.')
+  const control = await $.ui.mount(row('b1', 'Only block.'))
+
+  await control.press({ key: 'speak' })
+  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toContain(STOP)
+
+  await control.press({ key: 'speak' })
+  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toContain(SPEAKER)
+  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Only block.', STOP_RUN])
+  await control.unmount()
+})
+
+test('a new speech stops the old one first (one speaker at a time)', async ($, on) => {
+  const { calls } = playingBottoms(on)
+  await reply($, 't1', 'b1', 'Old reply.')
+  await reply($, 't2', 'b2', 'New reply.')
+  const old = await $.ui.mount(row('b1', 'Old reply.'))
+  const next = await $.ui.mount(row('b2', 'New reply.'))
+
+  await old.press({ key: 'speak' })
+  await next.press({ key: 'speak' })
+
+  expect(calls).toEqual([
+    STOP_RUN,
+    'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Old reply.',
+    STOP_RUN,
+    'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- New reply.',
+  ])
+  expect((await old.find({ type: 'Button', key: 'speak' }))?.text).toContain(SPEAKER)
+  expect((await next.find({ type: 'Button', key: 'speak' }))?.text).toContain(STOP)
+  await old.unmount()
+  await next.unmount()
+})

@@ -29,6 +29,8 @@ export type World = {
 export const HOME = '/home/u'
 /** The voice folder in the tests. */
 export const VOICE_DIR = `${HOME}/.local/share/piper-voices`
+/** The mod folder in the tests (CLAUDE_PLUGIN_ROOT). */
+export const MOD_ROOT = '/mod'
 /** A voice settings file with a sample rate. */
 export const voiceSettings = (sampleRate: number) => JSON.stringify({ audio: { sample_rate: sampleRate } })
 
@@ -89,6 +91,7 @@ export function bottoms(on: On, world: World = {}): Seen {
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? HOME : undefined }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: MOD_ROOT } }))
   on('ui.toast', (_, e) => {
     seen.toasts.push(String((e as { text?: unknown }).text))
     return { value: undefined }

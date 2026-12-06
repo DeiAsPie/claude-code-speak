@@ -67,7 +67,8 @@ test('the speed setting is the Piper length scale, 1.0 by default', async ($, on
   await pressAfterReply($)
 
   const argv = seen.spawns[0]?.argv ?? []
-  expect(chain(argv)).toContain('--length-scale "$speed"')
+  // The wrapper gives its last argument to Piper as --length-scale; tests/wrapper.check.sh checks that with a fake Piper.
+  expect(argv[1]).toBe('/mod/scripts/speak-wrapper.sh')
   expect(argv.at(-1)).toBe('1')
 })
 

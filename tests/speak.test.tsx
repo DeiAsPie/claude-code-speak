@@ -33,8 +33,8 @@ test('one press speaks the entire reply through one Piper process into the playe
   // The fake Piper is the spawn bottom: it records the text and the process chain.
   expect(seen.spawns).toHaveLength(1)
   expect(seen.spawns[0]?.input).toBe('First block.\n\nLast block.')
-  const chain = seen.spawns[0]?.argv.join(' ') ?? ''
-  expect(chain).toMatch(/piper" --model .* --length-scale .* --output-raw .*\| pw-play --raw --rate=.* --channels=1 --format=s16 -/)
+  // The wrapper runs Piper into the player; tests/wrapper.check.sh runs it with a fake Piper and a fake player.
+  expect(seen.spawns[0]?.argv).toEqual(['bash', '/mod/scripts/speak-wrapper.sh', '/home/u/.local/bin/piper', '/home/u/.local/share/piper-voices/en_US-mike-medium.onnx', '22050', '1'])
   await last.unmount()
 })
 
