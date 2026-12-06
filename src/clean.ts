@@ -18,46 +18,46 @@ function fileName(word: string): string {
   return pre + last + post
 }
 
-type Rule = [pattern: RegExp, replacement: string | ((match: string) => string)]
+// Each replacement is a function, so one String.replace call serves all rules; a function return is not read for $ patterns.
+type Rule = [pattern: RegExp, replacement: (match: string, ...groups: string[]) => string]
 
 const RULES: Rule[] = [
   // Code fences become a spoken stub.
-  [/```[\s\S]*?```/g, ' Code block skipped. '],
+  [/```[\s\S]*?```/g, () => ' Code block skipped. '],
   // Inline code: keep the words, drop the backticks.
-  [/`([^`]*)`/g, '$1'],
+  [/`([^`]*)`/g, (_, code) => code],
   // Markdown link: keep the link text.
-  [/\[([^\]]*)\]\([^)]*\)/g, '$1'],
+  [/\[([^\]]*)\]\([^)]*\)/g, (_, label) => label],
   // A bare URL becomes the word link.
-  [/https?:\/\/\S+/g, 'link'],
+  [/https?:\/\/\S+/g, () => 'link'],
   // File line numbers: main.py:42:7 becomes main.py line 42 (the column is dropped).
-  [/(\.[\p{L}\p{N}_]+):(\d+)(?::\d+)?(?![\p{L}\p{N}_])/gu, '$1 line $2'],
+  [/(\.[\p{L}\p{N}_]+):(\d+)(?::\d+)?(?![\p{L}\p{N}_])/gu, (_, ext, line) => `${ext} line ${line}`],
   // Each word that is a path becomes its file name.
   [/\S+/g, fileName],
   // Command flags: remove the leading one or two dashes before a letter.
-  [/(?<![\p{L}\p{N}_-])--?(?=[A-Za-z])/gu, ''],
+  [/(?<![\p{L}\p{N}_-])--?(?=[A-Za-z])/gu, () => ''],
   // A hash (7 to 40 hex characters, with a digit and a letter a to f) becomes the word hash.
-  [/\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/g, 'hash'],
+  [/\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/g, () => 'hash'],
   // Markdown marks at the line start: heading, bullet, blockquote.
-  [/^\s*#+\s*/gm, ''],
-  [/^\s*[-*]\s+/gm, ''],
-  [/^\s*>\s*/gm, ''],
+  [/^\s*#+\s*/gm, () => ''],
+  [/^\s*[-*]\s+/gm, () => ''],
+  [/^\s*>\s*/gm, () => ''],
   // A lone tilde is the home folder.
-  [/(?<![\p{L}\p{N}_/])~(?![\p{L}\p{N}_/])/gu, 'home folder'],
+  [/(?<![\p{L}\p{N}_/])~(?![\p{L}\p{N}_/])/gu, () => 'home folder'],
   // Ampersand and at sign become words.
-  [/&/g, ' and '],
-  [/@/g, ' at '],
+  [/&/g, () => ' and '],
+  [/@/g, () => ' at '],
   // Symbols, slashes and underscores become spaces.
-  [/[~^\\{}[\]<>=|*#/_]/g, ' '],
+  [/[~^\\{}[\]<>=|*#/_]/g, () => ' '],
   // Emoji and dingbats are removed.
-  [/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, ''],
+  [/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, () => ''],
   // Runs of spaces and tabs become one space.
-  [/[ \t]+/g, ' '],
+  [/[ \t]+/g, () => ' '],
 ]
 
 export function cleanForEar(raw: string): string {
   return RULES.reduce(
-    // String.replace has one overload for a string and one for a function, none for the union: narrow first.
-    (text, [pattern, replacement]) => (typeof replacement === 'string' ? text.replace(pattern, replacement) : text.replace(pattern, replacement)),
+    (text, [pattern, replacement]) => text.replace(pattern, replacement),
     raw,
   )
 }
