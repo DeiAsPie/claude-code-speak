@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
-import type { Engine, TestBody } from 'claude-code/testing'
+import type { TestBody } from 'claude-code/testing'
 
-import { append, completeTurn, fromModRoot, row, speak, startTurn, text } from './support'
+import { fromModRoot, reply, row, SAVE_SCRIPT, speak } from './support'
 
 type On = Parameters<TestBody>[1]
 
@@ -29,7 +29,7 @@ function playingBottoms(on: On): { calls: string[] } {
   on('process.run', (_, e) => {
     const argv = fromModRoot(e.argv)
     // The check for the player and the save of the reply are not a stop: they end no speech.
-    if (argv.join(' ').includes('command -v') || argv[1] === '/mod/scripts/save-reply.sh') return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    if (argv.join(' ').includes('command -v') || argv[1] === SAVE_SCRIPT) return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     calls.push(`run ${argv.join(' ')}`)
     for (const done of release) done()
     release = []
@@ -41,12 +41,6 @@ function playingBottoms(on: On): { calls: string[] } {
     return { value: { code: 143, signal: null } }
   })
   return { calls }
-}
-
-async function reply($: Engine, turnId: string, uuid: string, value: string): Promise<void> {
-  await startTurn($, turnId)
-  await $.session.append(append(uuid, [text(value)]))
-  await completeTurn($, turnId)
 }
 
 const STOP_RUN = 'run bash /mod/scripts/speak-stop.sh'
