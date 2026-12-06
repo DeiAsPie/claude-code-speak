@@ -102,7 +102,28 @@ wait "$third" 2>/dev/null || true
 rm --force "$pid_file"
 
 log "== 6. A stop with no speech is safe"
-bash "$stop_script" && pass "installed stop script exit 0 with no pid file"
-bash "$mod/scripts/speak-stop.sh" && pass "mod stop script exit 0 with no pid file"
+bash "$stop_script" || fail "installed stop script exit $? with no pid file"
+pass "installed stop script exit 0 with no pid file"
+bash "$mod/scripts/speak-stop.sh" || fail "mod stop script exit $? with no pid file"
+pass "mod stop script exit 0 with no pid file"
+
+log "== 7. The mod stop script removes a pid file that holds no process id, and exits 1"
+printf 'abc\n' > "$pid_file"
+code=0
+bash "$mod/scripts/speak-stop.sh" 2>/dev/null || code=$?
+[ "$code" = 1 ] || fail "mod stop script exit $code with the pid file abc"
+[ ! -e "$pid_file" ] || fail "the pid file abc is still there"
+pass "pid file abc removed, exit 1"
+
+log "== 8. The mod stop script kills no process that is not a speech script"
+sleep 30 &
+other=$!
+printf '%s\n' "$other" > "$pid_file"
+bash "$mod/scripts/speak-stop.sh" || fail "mod stop script exit $? with a stale pid file"
+kill -0 "$other" 2>/dev/null || fail "the stop script killed the process $other, which is not a speech script"
+[ ! -e "$pid_file" ] || fail "the stale pid file is still there"
+kill "$other"
+wait "$other" 2>/dev/null || true
+pass "process $other not killed, stale pid file removed"
 
 log "ALL CHECKS PASSED"
