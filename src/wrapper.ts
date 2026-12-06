@@ -1,5 +1,5 @@
-/** What one speech needs: the voice name (empty means the first voice found) and the Piper length scale. */
-export type SpeechPlan = { voice: string; speed: number }
+/** What one speech needs: the Piper program, the voice model file, its sample rate and the Piper length scale. */
+export type SpeechPlan = { piper: string; model: string; sampleRate: number; speed: number }
 
 /** One process request: the command and the text on its standard input. */
 export type SpeechRequest = { argv: string[]; input: string }
@@ -12,19 +12,17 @@ export type SpeechRequest = { argv: string[]; input: string }
 const SPEECH_SCRIPT = [
   'set -eu',
   'umask 077',
-  'voice_dir="$HOME/.local/share/piper-voices"',
-  'voice="$1"',
-  'speed="$2"',
-  'if [ -z "$voice" ]; then voice="$(basename "$(ls "$voice_dir"/*.onnx 2>/dev/null | head -n 1)" .onnx)"; fi',
-  'model="$voice_dir/$voice.onnx"',
-  'rate="$(sed -n \'s/.*"sample_rate": *\\([0-9][0-9]*\\).*/\\1/p\' "$model.json" 2>/dev/null | head -n 1)"',
+  'piper="$1"',
+  'model="$2"',
+  'rate="$3"',
+  'speed="$4"',
   'text_file="$(mktemp)"',
   'trap \'rm -f "$text_file"\' EXIT',
   'cat > "$text_file"',
-  '"$HOME/.local/bin/piper" --model "$model" --input-file "$text_file" --length-scale "$speed" --output-raw | pw-play --raw --rate="${rate:-22050}" --channels=1 --format=s16 -',
+  '"$piper" --model "$model" --input-file "$text_file" --length-scale "$speed" --output-raw | pw-play --raw --rate="$rate" --channels=1 --format=s16 -',
 ].join('\n')
 
 /** The process request that speaks a text with the plan. */
 export function speechRequest(plan: SpeechPlan, text: string): SpeechRequest {
-  return { argv: ['bash', '-c', SPEECH_SCRIPT, 'speak', plan.voice, String(plan.speed)], input: text }
+  return { argv: ['bash', '-c', SPEECH_SCRIPT, 'speak', plan.piper, plan.model, String(plan.sampleRate), String(plan.speed)], input: text }
 }
