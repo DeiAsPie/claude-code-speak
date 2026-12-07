@@ -67,6 +67,8 @@ claude --plugin-dir ~/src/claude-code-speak
 
 To update, run `claude plugin marketplace update claude-code-speak`. To uninstall, run `claude plugin uninstall speak`.
 
+The plugin has no fixed version. Each commit on `main` is a new version, and its version number is the 12-character commit SHA. To get the newest version, run `claude plugin marketplace update claude-code-speak`, then `claude plugin update speak@claude-code-speak`, then `/reload-plugins`. Auto-update is off by default for a marketplace you add yourself. To turn it on, open `/plugin`, then Marketplaces.
+
 ## Use the mod
 
 - **Speaker control**: press the control under a reply to hear that reply. Press it again to stop.
