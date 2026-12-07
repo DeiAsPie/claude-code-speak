@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Real shell check of the pid file contract (seam 2): run scripts/speak-wrapper.sh with a fake Piper
-# and a fake player, and stop it with the installed speak-stop script.
-# Usage: bash tests/wrapper.check.sh [path of the stop script]   (default: $HOME/.local/bin/speak-stop)
+# and a fake player, and stop it with the stop script of the mod, scripts/speak-stop.sh.
+# Usage: bash tests/wrapper.check.sh
 # Prints a log, and exits non-zero at the first failed check.
 set -eu
 mod="$(cd "$(dirname "$0")/.." && pwd)"
-stop_script="${1:-$HOME/.local/bin/speak-stop}"
 work="$(mktemp --directory)"
 # pkill --full reads a regular expression: escape the path so only this check's processes match.
 work_pattern="$(printf '%s' "$work" | sed 's/[][\\.*^$+?(){}|]/\\&/g')"
@@ -64,12 +63,14 @@ sleep 0.2
 grep --quiet -- "--model $HOME/.local/share/piper-voices/fake.onnx .*--length-scale 0.8 --output-raw" "$work/piper.args" && pass "fake Piper got: $(head --lines=1 "$work/piper.args")" || fail "Piper args: $(cat "$work/piper.args")"
 grep --quiet -- "--rate=16000 --channels=1 --format=s16 -" "$work/player.args" && pass "fake player got: $(cat "$work/player.args")" || fail "player args"
 
-log "== 2. The installed stop script ($stop_script) ends the whole chain"
+log "== 2. The mod stop script ends the whole chain"
 piper1="$(pgrep --parent "$w1" --full "piper|sleep 300" | head --lines=1)"
 player1="$(pgrep --parent "$w1" --full "pw-play|cat" | head --lines=1)"
 log "Piper pid $piper1, player pid $player1"
-bash "$stop_script"
-wait "$w1" 2>/dev/null || log "wrapper exit code $?"
+bash "$mod/scripts/speak-stop.sh"
+code=0
+wait "$w1" 2>/dev/null || code=$?
+[ "$code" = 143 ] && pass "wrapper exit code 143" || fail "wrapper exit code $code"
 for p in "$w1" "$piper1" "$player1"; do kill -0 "$p" 2>/dev/null && fail "process $p still runs"; done
 pass "no wrapper, Piper or player process is left"
 [ ! -e "$pid_file" ] && pass "pid file removed" || fail "pid file still there"
@@ -104,8 +105,6 @@ wait "$third" 2>/dev/null || true
 rm --force "$pid_file"
 
 log "== 6. A stop with no speech is safe"
-bash "$stop_script" || fail "installed stop script exit $? with no pid file"
-pass "installed stop script exit 0 with no pid file"
 bash "$mod/scripts/speak-stop.sh" || fail "mod stop script exit $? with no pid file"
 pass "mod stop script exit 0 with no pid file"
 
@@ -129,7 +128,7 @@ kill "$other"
 wait "$other" 2>/dev/null || true
 pass "process $other not killed, stale pid file removed"
 
-log "== 9. The mod stop script stops a speech of the old speak-reply script"
+log "== 9. Legacy case: the mod stop script stops a speech of the old speak-reply script"
 # A harmless process of this check with speak-reply in its command line; the ": " keeps bash from an exec of sleep.
 bash -c 'sleep 30; :' speak-reply &
 old_script=$!
