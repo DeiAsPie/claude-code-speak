@@ -1,0 +1,3 @@
+[tasks.check]
+description = "Run all checks. The list is in tests/check.sh."
+run = "bash tests/check.sh"
