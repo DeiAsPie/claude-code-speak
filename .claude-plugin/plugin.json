@@ -42,8 +42,8 @@
     "glyph": {
       "type": "string",
       "title": "Control glyph",
-      "description": "Label of the speaker control",
-      "default": "\ud83d\udd08"
+      "description": "Glyph before the word Speak on the speaker control",
+      "default": "\ud83d\udd0a"
     }
   }
 }

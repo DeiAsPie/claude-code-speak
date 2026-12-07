@@ -5,8 +5,8 @@ import { fromModRoot, reply, row, SAVE_SCRIPT, speak } from './support'
 
 type On = Parameters<TestBody>[1]
 
-const SPEAKER = '\u{1F508}'
-const STOP = '\u{23F9}'
+const SPEAKER = '\u{1F50A} Speak'
+const STOP = '\u{23F9} Stop'
 
 /**
  * Bottoms where a speech plays until a stop: the fake wrapper holds its process open

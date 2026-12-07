@@ -1,13 +1,13 @@
 /** The label of the speaker control while its speech plays. */
 export const STOP_GLYPH = '\u{23F9}'
 
-/** The label of the speaker control. */
+/** The label of the speaker control: a glyph and a word. */
 export function controlLabel(glyph: string, isSpeaking: boolean): string {
-  return isSpeaking ? STOP_GLYPH : glyph
+  return isSpeaking ? `${STOP_GLYPH} Stop` : `${glyph} Speak`
 }
 
 /** The dim hint that names the keyboard path to speech. */
-export const HINT_TEXT = 'speak: /speak last'
+export const HINT_TEXT = 'or type /speak last'
 
 /**
  * The dim hint under the control. Only the fullscreen layout reports clicks,

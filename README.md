@@ -70,15 +70,15 @@ To update, run `claude plugin marketplace update claude-code-speak`. To uninstal
 ## Use the mod
 
 - **Speaker control**: press the control under a reply to hear that reply. Press it again to stop.
-  While the reply speaks, the control shows a stop glyph. The control of an older reply speaks that older reply.
+  The control reads `Speak` with the speaker glyph. While the reply speaks, it reads `Stop` with the stop glyph. The control of an older reply speaks that older reply.
 - **Hint**: a click is a real press only in the fullscreen layout.
-  In other layouts, a dim hint `speak: /speak last` shows next to the control.
+  In other layouts, the dim hint `or type /speak last` shows on the same row, after the control.
 
 The `/speak` command gives the same actions from the keyboard:
 
 | Command | Result |
 | --- | --- |
-| `/speak last` | Speak the last reply of this session. Its speaker control shows the stop glyph, and a press on it stops the speech. With no reply yet in this session, speak the saved last reply. |
+| `/speak last` | Speak the last reply of this session. Its speaker control reads `Stop`, and a press on it stops the speech. With no reply yet in this session, speak the saved last reply. |
 | `/speak on` | Switch auto-speak on: each new reply is spoken with no press. The value is kept between sessions. |
 | `/speak off` | Switch auto-speak off, and stop the speech that plays now. |
 | `/speak stop` | Stop the speech that plays now. |
@@ -95,7 +95,7 @@ Change the settings in `/config`, or with `claude plugin configure speak`.
 | `voice` | empty | The voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
 | `speed` | `1` | The Piper length scale. `1.0` is normal. A value below `1.0` is faster. |
 | `maxChars` | `0` | Cut a long reply at a sentence end, and then say "The rest is on screen." `0` means no cut. |
-| `glyph` | a speaker glyph | The label of the speaker control. |
+| `glyph` | U+1F50A, the louder speaker | The glyph before the word `Speak` on the speaker control. |
 
 If the voice, Piper or `pw-play` is missing, the mod shows a toast and does not speak.
 
@@ -141,8 +141,8 @@ Only you can read it (folder mode 0700, file mode 0600). `/speak last` reads thi
 
 Do these checks in a live session after you install the mod. Use the fullscreen layout, so that a click is a real press.
 
-1. Press the speaker control under a reply. You hear the whole reply, and the control shows the stop glyph.
-2. Press the control again. The speech stops, and the control shows the speaker glyph again.
+1. Press the speaker control under a reply. You hear the whole reply, and the control reads `Stop`.
+2. Press the control again. The speech stops, and the control reads `Speak` again.
 3. Start a speech, then type `/speak stop`. The speech stops.
 4. Start a speech, then run `speak-stop` from a terminal. The speech stops.
 5. Start a speech, then press the Handy dictation shortcut. The speech stops before the recording starts.
