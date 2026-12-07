@@ -102,6 +102,8 @@ Change the settings in `/config`, or with `claude plugin configure speak@claude-
 
 If the voice, Piper or `pw-play` is missing, the mod shows a toast and does not speak.
 
+Two more toasts show a failed speech. If the speech process cannot start, the toast says that the speech did not start, and gives the reason. If the wrapper script ends with an error code, the toast says that the speech stopped with an error, and gives the code. A stop by you shows no toast.
+
 ## Glyphs
 
 The default glyphs are Nerd Font glyphs from the Material Design set (`nf-md-*`). They show only in a terminal font that has them. Use a Nerd Font, version 3 or later. For example, FiraCode Nerd Font v3 has both defaults.
