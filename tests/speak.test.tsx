@@ -18,7 +18,7 @@ test('nothing speaks before the press', async ($, on) => {
   await finishedReply($)
 
   const last = await $.ui.mount(row('b2', 'Last block.'))
-  expect(await last.find({ type: 'Button', key: 'speak' })).toBeDefined()
+  expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{F057E} Speak')
   expect(seen.spawns).toEqual([])
   await last.unmount()
 })

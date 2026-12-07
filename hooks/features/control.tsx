@@ -23,8 +23,10 @@ export const registerControl = (on: On, options: PluginOptions): void => {
     return (
       <Box flexDirection="column">
         {await next(e)}
-        <Button key="speak" plain label={controlLabel(String(options.glyph), isSpeaking)} onPress={() => toggleSpeech($, reply, options)} />
-        {hint === undefined ? null : <Text dimColor>{hint}</Text>}
+        <Box flexDirection="row" paddingLeft={2} gap={1} marginTop={1}>
+          <Button key="speak" plain label={controlLabel(String(options.glyph ?? ''), String(options.stopGlyph ?? ''), isSpeaking)} onPress={() => toggleSpeech($, reply, options)} />
+          {hint === undefined ? null : <Text dimColor>{hint}</Text>}
+        </Box>
       </Box>
     )
   })

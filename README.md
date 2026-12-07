@@ -13,6 +13,7 @@ The reply text stays on your machine. The mod calls no model and no service.
 - Claude Code 2.1.337 or later.
 - Linux with PipeWire. The mod plays audio with `pw-play`.
 - `bash` and `pkill` (procps).
+- A Nerd Font, version 3 or later, in your terminal for the default glyphs. Without one, set plain glyphs (see [Glyphs](#glyphs)).
 - Piper at `~/.local/bin/piper`.
 - One or more Piper voices in `~/.local/share/piper-voices`.
 
@@ -54,7 +55,7 @@ claude plugin install speak@claude-code-speak
 Then show and set the settings of the mod (see [Settings](#settings)):
 
 ```sh
-claude plugin configure speak
+claude plugin configure speak@claude-code-speak
 ```
 
 To try the mod in one session without an install, use a clone:
@@ -69,15 +70,15 @@ To update, run `claude plugin marketplace update claude-code-speak`. To uninstal
 ## Use the mod
 
 - **Speaker control**: press the control under a reply to hear that reply. Press it again to stop.
-  While the reply speaks, the control shows a stop glyph. The control of an older reply speaks that older reply.
+  The control reads `Speak` with the speaker glyph. While the reply speaks, it reads `Stop` with the stop glyph. The control of an older reply speaks that older reply.
 - **Hint**: a click is a real press only in the fullscreen layout.
-  In other layouts, a dim hint `speak: /speak last` shows next to the control.
+  In other layouts, the dim hint `or type /speak last` shows on the same row, after the control.
 
 The `/speak` command gives the same actions from the keyboard:
 
 | Command | Result |
 | --- | --- |
-| `/speak last` | Speak the last reply of this session. Its speaker control shows the stop glyph, and a press on it stops the speech. With no reply yet in this session, speak the saved last reply. |
+| `/speak last` | Speak the last reply of this session. Its speaker control reads `Stop`, and a press on it stops the speech. With no reply yet in this session, speak the saved last reply. |
 | `/speak on` | Switch auto-speak on: each new reply is spoken with no press. The value is kept between sessions. |
 | `/speak off` | Switch auto-speak off, and stop the speech that plays now. |
 | `/speak stop` | Stop the speech that plays now. |
@@ -87,16 +88,32 @@ Only one reply speaks at a time. A new speech stops the old speech first.
 
 ## Settings
 
-Change the settings in `/config`, or with `claude plugin configure speak`.
+Change the settings in `/config`, or with `claude plugin configure speak@claude-code-speak`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `voice` | empty | The voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
 | `speed` | `1` | The Piper length scale. `1.0` is normal. A value below `1.0` is faster. |
 | `maxChars` | `0` | Cut a long reply at a sentence end, and then say "The rest is on screen." `0` means no cut. |
-| `glyph` | a speaker glyph | The label of the speaker control. |
+| `glyph` | U+F057E, `nf-md-volume_high` | The glyph before the word `Speak` on the speaker control. Empty means the plain Unicode glyph 🔊. |
+| `stopGlyph` | U+F04DB, `nf-md-stop` | The glyph before the word `Stop` on the speaker control while speech plays. Empty means the plain Unicode glyph ⏹. |
 
 If the voice, Piper or `pw-play` is missing, the mod shows a toast and does not speak.
+
+## Glyphs
+
+The default glyphs are Nerd Font glyphs from the Material Design set (`nf-md-*`). They show only in a terminal font that has them. Use a Nerd Font, version 3 or later. For example, FiraCode Nerd Font v3 has both defaults.
+
+If your terminal font has no Nerd Font glyphs, set plain Unicode glyphs:
+
+| Setting | Code point | Character |
+| --- | --- | --- |
+| `glyph` | U+1F50A | 🔊 |
+| `stopGlyph` | U+23F9 | ⏹ |
+
+An empty setting uses the plain glyph of the table.
+
+To set them, run `/plugin configure speak@claude-code-speak`, then enter the character in the field of the setting.
 
 ## Stop speech
 
@@ -135,8 +152,8 @@ Only you can read it (folder mode 0700, file mode 0600). `/speak last` reads thi
 
 Do these checks in a live session after you install the mod. Use the fullscreen layout, so that a click is a real press.
 
-1. Press the speaker control under a reply. You hear the whole reply, and the control shows the stop glyph.
-2. Press the control again. The speech stops, and the control shows the speaker glyph again.
+1. Press the speaker control under a reply. You hear the whole reply, and the control reads `Stop`.
+2. Press the control again. The speech stops, and the control reads `Speak` again.
 3. Start a speech, then type `/speak stop`. The speech stops.
 4. Start a speech, then run `bash scripts/speak-stop.sh` from the plugin folder in a terminal. The speech stops.
 5. Ask for a long reply (more than 6000 characters) and press its control. You hear all of it. With `maxChars` set, the speech ends with "The rest is on screen."

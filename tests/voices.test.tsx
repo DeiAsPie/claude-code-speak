@@ -90,14 +90,14 @@ test('a named voice that is in the voice folder speaks with that voice', { optio
   expect(seen.spawns[0]?.argv).toContain('22050')
 })
 
-test('the glyph setting is the label of the speaker control', { options: { glyph: 'S' } }, async ($, on) => {
+test('the glyph setting is the glyph before the word Speak on the speaker control', { options: { glyph: 'S' } }, async ($, on) => {
   bottoms(on)
   await startTurn($)
   await $.session.append(append('b1', [text('Hello there.')]))
   await completeTurn($)
 
   const last = await $.ui.mount(row('b1', 'Hello there.'))
-  expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toBe('S')
+  expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toBe('S Speak')
   await last.unmount()
 })
 

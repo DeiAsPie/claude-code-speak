@@ -52,12 +52,12 @@ test('where clicks are not reported, a dim hint names /speak last', async ($, on
   await oneReply($, 't1', 'b1', 'A reply.')
 
   const main = await $.ui.mount(rowIn('b1', 'A reply.', false))
-  expect(await main.find({ type: 'Text', text: /\/speak last/ })).toBeDefined()
+  expect(await main.find({ type: 'Text', text: /or type \/speak last/ })).toBeDefined()
   await main.unmount()
 
   // A row with no viewport is treated as a layout with no clicks.
   const unknown = await $.ui.mount(row('b1', 'A reply.'))
-  expect(await unknown.find({ type: 'Text', text: /\/speak last/ })).toBeDefined()
+  expect(await unknown.find({ type: 'Text', text: /or type \/speak last/ })).toBeDefined()
   await unknown.unmount()
 })
 
@@ -67,6 +67,6 @@ test('where clicks are reported, the hint does not show', async ($, on) => {
 
   const full = await $.ui.mount(rowIn('b1', 'A reply.', true))
   expect(await full.find({ type: 'Button', key: 'speak' })).toBeDefined()
-  expect(await full.find({ type: 'Text', text: /\/speak last/ })).toBeUndefined()
+  expect(await full.find({ type: 'Text', text: /or type \/speak last/ })).toBeUndefined()
   await full.unmount()
 })
