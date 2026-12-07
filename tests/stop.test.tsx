@@ -169,3 +169,22 @@ test('speech_14_the_end_of_an_older_speech_keeps_the_stop_glyph_of_the_newer_rep
   await old.unmount()
   await next.unmount()
 })
+
+test('speech_14_the_end_of_an_older_speech_of_the_same_reply_keeps_the_stop_glyph_and_shows_no_toast', async ($, on) => {
+  // The old speech ends 50 ms after the stop, so its end comes after the new speech of the same reply has started.
+  const { toasts } = playingBottoms(on, 50)
+  await reply($, 't1', 'b1', 'Only block.')
+  const control = await $.ui.mount(row('b1', 'Only block.'))
+
+  await control.press({ key: 'speak' })
+  await speak($, 'last')
+  await speechEnd(120)
+
+  expect(await buttonText(control)).toBe(STOP)
+  expect(toasts).toEqual([])
+
+  await control.press({ key: 'speak' })
+  await speechEnd(120)
+  expect(await buttonText(control)).toBe(SPEAKER)
+  await control.unmount()
+})

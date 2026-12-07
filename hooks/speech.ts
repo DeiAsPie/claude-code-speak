@@ -8,6 +8,8 @@ import { speechPlan } from './voices'
 
 // The state library reads each atom from a const of the file that uses it.
 const speaking = atom({ plugin: 'speak', key: 'speaking' } as const, null as string | null, { shape: 'speaking-1' })
+// The count of starts. Each start takes the next number, so a loop acts only while its own number is the last one. A module variable would restart on a plugin reload; the atom does not.
+const starts = atom({ plugin: 'speak', key: 'starts' } as const, 0, { shape: 'starts-1' })
 
 /** The path of a script of the mod. */
 export function script($: EngineInterface, name: string): string {
@@ -46,7 +48,10 @@ export async function startSpeech($: EngineInterface, reply: { id: string; text:
 
   await stopSpeech($)
   const request = speechRequest(planned.plan, text, script($, 'speak-wrapper.sh'))
+  const start = await update($, starts, n => n + 1)
   await update($, speaking, () => reply.id)
+  // A loop of an older start must not touch the state of this one, also when both speak the same reply.
+  const isLatest = async () => (await read($, starts)) === start
   // The child lives as long as this loop, so the loop runs after the hook returns.
   void (async () => {
     try {
@@ -56,11 +61,11 @@ export async function startSpeech($: EngineInterface, reply: { id: string; text:
       const { code } = step.value
       // Code 143 is the TERM trap of the wrapper: a stop, not a failure.
       // A speech that nobody stopped and that ends with another non-zero code failed.
-      if (code !== null && code !== 0 && code !== 143 && (await read($, speaking)) === reply.id) $.ui.toast(`Speak: the speech stopped with an error (the wrapper script exited with code ${code}).`)
+      if (code !== null && code !== 0 && code !== 143 && (await isLatest()) && (await read($, speaking)) === reply.id) $.ui.toast(`Speak: the speech stopped with an error (the wrapper script exited with code ${code}).`)
     } catch (error) {
       $.ui.toast(`Speak: the speech did not start. ${reasonOf(error)}`)
     } finally {
-      await update($, speaking, now => (now === reply.id ? null : now))
+      if (await isLatest()) await update($, speaking, () => null)
     }
   })()
 }

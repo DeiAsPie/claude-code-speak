@@ -27,6 +27,8 @@ declare module 'claude-code' {
       replies: Shaped<Reply[]>
       /** Id of the reply that speaks now, or null. */
       speaking: Shaped<string | null>
+      /** How many speeches started: the number of the latest start. */
+      starts: Shaped<number>
     }
   }
 }
