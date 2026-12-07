@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { append, bottoms, completeTurn, row, startTurn, text } from './support'
+import { append, bottoms, completeTurn, row, speechEnd, startTurn, text } from './support'
 
 const toolUse = { type: 'tool_use', id: 'u1', name: 'Bash', input: { command: 'ls' } }
 
@@ -35,6 +35,19 @@ test('one press speaks the entire reply through one Piper process into the playe
   expect(seen.spawns[0]?.input).toBe('First block.\n\nLast block.')
   // The wrapper runs Piper into the player; tests/wrapper.check.sh runs it with a fake Piper and a fake player.
   expect(seen.spawns[0]?.argv).toEqual(['bash', '/mod/scripts/speak-wrapper.sh', '--piper', '/home/u/.local/bin/piper', '--model', '/home/u/.local/share/piper-voices/en_US-mike-medium.onnx', '--sample-rate', '22050', '--length-scale', '1', '--player', 'pw-play'])
+  await last.unmount()
+})
+
+test('speech_4_a_failed_spawn_shows_the_reason_in_a_toast_and_the_control_stays_idle', async ($, on) => {
+  const seen = bottoms(on, { spawnError: 'pw-play: no audio device' })
+  await finishedReply($)
+
+  const last = await $.ui.mount(row('b2', 'Last block.'))
+  await last.press({ key: 'speak' })
+  await speechEnd()
+
+  expect(seen.toasts.some(toast => toast.includes('pw-play: no audio device'))).toBe(true)
+  expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{F057E} Speak')
   await last.unmount()
 })
 

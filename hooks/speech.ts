@@ -28,6 +28,9 @@ export async function stopSpeech($: EngineInterface): Promise<void> {
   await update($, speaking, () => null)
 }
 
+/** The reason of a failed start, as the user reads it. */
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
 /** Start one speech of a reply. One speaker at a time: the old speech stops first. */
 export async function startSpeech($: EngineInterface, reply: { id: string; text: string }, options: PluginOptions): Promise<void> {
   const text = prepareSpeech(reply.text, Number(options.maxChars))
@@ -47,6 +50,8 @@ export async function startSpeech($: EngineInterface, reply: { id: string; text:
   void (async () => {
     try {
       for await (const piece of $.process.spawn(request)) void piece
+    } catch (error) {
+      $.ui.toast(`Speak: the speech did not start. ${reasonOf(error)}`)
     } finally {
       await update($, speaking, now => (now === reply.id ? null : now))
     }

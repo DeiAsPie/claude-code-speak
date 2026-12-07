@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { fromModRoot, reply, row, SAVE_SCRIPT, speak } from './support'
+import { fromModRoot, later, reply, row, SAVE_SCRIPT, speak, speechEnd } from './support'
 
 type On = Parameters<TestBody>[1]
 
@@ -17,7 +17,7 @@ const buttonText = async (control: { find: (query: { type: 'Button'; key: 'speak
  * until the stop script runs, as the real one does until speak-stop ends its chain.
  * calls records each process the mod starts, in order.
  */
-function playingBottoms(on: On): { calls: string[] } {
+function playingBottoms(on: On, endDelayMs?: number): { calls: string[] } {
   const calls: string[] = []
   let release: (() => void)[] = []
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -35,8 +35,12 @@ function playingBottoms(on: On): { calls: string[] } {
     // The check for the player and the save of the reply are not a stop: they end no speech.
     if (argv.join(' ').includes('command -v') || argv[1] === SAVE_SCRIPT) return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     calls.push(`run ${argv.join(' ')}`)
-    for (const done of release) done()
+    const ending = release
     release = []
+    for (const done of ending) {
+      if (endDelayMs === undefined) done()
+      else later(endDelayMs, done)
+    }
     return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('process.spawn', async function* (_, e) {
@@ -63,7 +67,7 @@ test('a second press stops the speech; the label shows a stop glyph while speech
   await control.unmount()
 })
 
-test('a new speech stops the old one first (one speaker at a time)', async ($, on) => {
+test('speech_1_a_new_speech_stops_the_old_one_first', async ($, on) => {
   const { calls } = playingBottoms(on)
   await reply($, 't1', 'b1', 'Old reply.')
   await reply($, 't2', 'b2', 'New reply.')
@@ -81,6 +85,7 @@ test('a new speech stops the old one first (one speaker at a time)', async ($, o
   ])
   expect(await buttonText(old)).toBe(SPEAKER)
   expect(await buttonText(next)).toBe(STOP)
+  await next.press({ key: 'speak' })
   await old.unmount()
   await next.unmount()
 })
@@ -107,6 +112,7 @@ test('a custom glyph and stop glyph show in the label', { options: { glyph: 'S',
 
   await control.press({ key: 'speak' })
   expect(await buttonText(control)).toBe('X Stop')
+  await control.press({ key: 'speak' })
   await control.unmount()
 })
 
@@ -118,5 +124,26 @@ test('an empty glyph and an empty stop glyph show the plain Unicode glyphs, idle
 
   await control.press({ key: 'speak' })
   expect(await buttonText(control)).toBe('\u{23F9} Stop')
+  await control.press({ key: 'speak' })
   await control.unmount()
+})
+
+test('speech_14_the_end_of_an_older_speech_keeps_the_stop_glyph_of_the_newer_reply', async ($, on) => {
+  // The old speech ends 50 ms after the stop, so its end comes after the newer speech has started.
+  playingBottoms(on, 50)
+  await reply($, 't1', 'b1', 'Old reply.')
+  await reply($, 't2', 'b2', 'New reply.')
+  const old = await $.ui.mount(row('b1', 'Old reply.'))
+  const next = await $.ui.mount(row('b2', 'New reply.'))
+
+  await old.press({ key: 'speak' })
+  await next.press({ key: 'speak' })
+
+  expect(await buttonText(next)).toBe(STOP)
+  expect(await buttonText(old)).toBe(SPEAKER)
+
+  await next.press({ key: 'speak' })
+  await speechEnd(120)
+  await old.unmount()
+  await next.unmount()
 })
