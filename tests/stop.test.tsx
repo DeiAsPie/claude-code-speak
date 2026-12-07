@@ -105,3 +105,14 @@ test('a custom glyph and stop glyph show in the label', { options: { glyph: 'S',
   expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe('X Stop')
   await control.unmount()
 })
+
+test('an empty glyph and an empty stop glyph show the plain Unicode glyphs, idle and while speech plays', { options: { glyph: '', stopGlyph: '' } }, async ($, on) => {
+  playingBottoms(on)
+  await reply($, 't1', 'b1', 'Only block.')
+  const control = await $.ui.mount(row('b1', 'Only block.'))
+  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{1F50A} Speak')
+
+  await control.press({ key: 'speak' })
+  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{23F9} Stop')
+  await control.unmount()
+})

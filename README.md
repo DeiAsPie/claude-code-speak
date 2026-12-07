@@ -56,7 +56,7 @@ claude plugin install speak@claude-code-speak
 Then show and set the settings of the mod (see [Settings](#settings)):
 
 ```sh
-claude plugin configure speak
+claude plugin configure speak@claude-code-speak
 ```
 
 To try the mod in one session without an install, use a clone:
@@ -89,15 +89,15 @@ Only one reply speaks at a time. A new speech stops the old speech first.
 
 ## Settings
 
-Change the settings in `/config`, or with `claude plugin configure speak`.
+Change the settings in `/config`, or with `claude plugin configure speak@claude-code-speak`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `voice` | empty | The voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
 | `speed` | `1` | The Piper length scale. `1.0` is normal. A value below `1.0` is faster. |
 | `maxChars` | `0` | Cut a long reply at a sentence end, and then say "The rest is on screen." `0` means no cut. |
-| `glyph` | U+F057E, `nf-md-volume_high` | The glyph before the word `Speak` on the speaker control. |
-| `stopGlyph` | U+F04DB, `nf-md-stop` | The glyph before the word `Stop` on the speaker control while speech plays. |
+| `glyph` | U+F057E, `nf-md-volume_high` | The glyph before the word `Speak` on the speaker control. Empty means the plain Unicode glyph 🔊. |
+| `stopGlyph` | U+F04DB, `nf-md-stop` | The glyph before the word `Stop` on the speaker control while speech plays. Empty means the plain Unicode glyph ⏹. |
 
 If the voice, Piper or `pw-play` is missing, the mod shows a toast and does not speak.
 
@@ -111,6 +111,8 @@ If your terminal font has no Nerd Font glyphs, set plain Unicode glyphs:
 | --- | --- | --- |
 | `glyph` | U+1F50A | 🔊 |
 | `stopGlyph` | U+23F9 | ⏹ |
+
+An empty setting uses the plain glyph of the table.
 
 To set them, run `/plugin configure speak@claude-code-speak`, then enter the character in the field of the setting.
 
