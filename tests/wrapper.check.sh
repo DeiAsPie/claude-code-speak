@@ -19,7 +19,8 @@ pass() { log "pass: $*"; }
 # A fake home: a fake Piper that records its text and plays forever, one fake voice.
 export HOME="$work/home"
 export XDG_RUNTIME_DIR="$work/run"
-mkdir --parents "$HOME/.local/bin" "$HOME/.local/share/piper-voices" "$work/bin" "$XDG_RUNTIME_DIR"
+export TMPDIR="$work/tmp"
+mkdir --parents "$HOME/.local/bin" "$HOME/.local/share/piper-voices" "$work/bin" "$XDG_RUNTIME_DIR" "$TMPDIR"
 : > "$HOME/.local/share/piper-voices/fake.onnx"
 printf '{ "audio": { "sample_rate": 16000 } }\n' > "$HOME/.local/share/piper-voices/fake.onnx.json"
 cat > "$HOME/.local/bin/piper" <<EOF
@@ -35,13 +36,21 @@ cat > "$work/bin/pw-play" <<EOF
 echo "\$*" >> "$work/player.args"
 exec cat > /dev/null
 EOF
-chmod +x "$HOME/.local/bin/piper" "$work/bin/pw-play"
+cat > "$work/bin/pw-stuck" <<EOF
+#!/usr/bin/env bash
+# Fake stuck player: it ignores TERM, so only KILL ends it. It plays forever, as pw-play does.
+echo "\$*" >> "$work/player.args"
+trap '' TERM
+exec sleep 300
+EOF
+chmod +x "$HOME/.local/bin/piper" "$work/bin/pw-play" "$work/bin/pw-stuck"
 export PATH="$work/bin:$PATH"
 pid_file="$XDG_RUNTIME_DIR/speak-reply/pid"
 
-# Start one wrapper with a text on standard input and wait for its pid file and its two children.
-start() {
-  printf '%s' "$1" | bash "$mod/scripts/speak-wrapper.sh" --piper "$HOME/.local/bin/piper" --model "$HOME/.local/share/piper-voices/fake.onnx" --sample-rate 16000 --length-scale 0.8 --player pw-play &
+# Start one wrapper with a text on standard input and the named player, and wait for its pid file and its two children.
+start_with() {
+  local player="$1"
+  printf '%s' "$2" | bash "$mod/scripts/speak-wrapper.sh" --piper "$HOME/.local/bin/piper" --model "$HOME/.local/share/piper-voices/fake.onnx" --sample-rate 16000 --length-scale 0.8 --player "$player" &
   started=$!
   for _ in $(seq 50); do
     [ "$(cat "$pid_file" 2>/dev/null || true)" = "$started" ] && [ "$(pgrep --parent "$started" | wc -l)" -ge 2 ] && return 0
@@ -49,7 +58,43 @@ start() {
   done
   fail "the wrapper $started did not start its chain"
 }
+start() { start_with pw-play "$1"; }
 chain_of() { pgrep --parent "$1" --list-full || true; }
+
+# True while the process runs. A zombie has ended, so it does not count.
+running() {
+  kill -0 "$1" 2>/dev/null || return 1
+  case "$(ps --no-headers -o stat= -p "$1" 2>/dev/null || true)" in
+    Z*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+# Poll every 0.1 second, for up to 5 seconds, until no pid runs. Prints the pids that still run at the limit and returns 1.
+wait_chain_end() {
+  local t0 left p
+  t0="$(date +%s%N)"
+  while :; do
+    left=''
+    for p in "$@"; do
+      if running "$p"; then left="$left $p"; fi
+    done
+    if [ -z "$left" ]; then return 0; fi
+    if [ "$(( $(date +%s%N) - t0 ))" -ge 5000000000 ]; then
+      printf '%s\n' "$left"
+      return 1
+    fi
+    sleep 0.1
+  done
+}
+
+# Expect a stop to end the chain within 5 seconds. A pid that still runs fails the check, under the label.
+expect_chain_end() {
+  local label="$1" left
+  shift
+  if left="$(wait_chain_end "$@")"; then return 0; fi
+  fail "$label: still running after 5 seconds:$left"
+}
 
 log "== SPEECH-6: the wrapper reads named arguments in any order; a bad argument exits 2 with one usage line"
 mkdir --parents "$XDG_RUNTIME_DIR/speak-reply"
@@ -90,17 +135,16 @@ sleep 0.2
 grep --quiet -- "--model $HOME/.local/share/piper-voices/fake.onnx .*--length-scale 0.8 --output-raw" "$work/piper.args" && pass "fake Piper got: $(head --lines=1 "$work/piper.args")" || fail "Piper args: $(cat "$work/piper.args")"
 grep --quiet -- "--rate=16000 --channels=1 --format=s16 -" "$work/player.args" && pass "fake player got: $(cat "$work/player.args")" || fail "player args"
 
-log "== 2. The mod stop script ends the whole chain"
 piper1="$(pgrep --parent "$w1" --full "piper|sleep 300" | head --lines=1)"
 player1="$(pgrep --parent "$w1" --full "pw-play|cat" | head --lines=1)"
-log "Piper pid $piper1, player pid $player1"
+[ -n "$piper1" ] && [ -n "$player1" ] || fail "SPEECH-2: the wrapper $w1 has no Piper or no player to stop"
 bash "$mod/scripts/speak-stop.sh"
+expect_chain_end SPEECH-2 "$w1" "$piper1" "$player1"
 code=0
 wait "$w1" 2>/dev/null || code=$?
-[ "$code" = 143 ] && pass "wrapper exit code 143" || fail "wrapper exit code $code"
-for p in "$w1" "$piper1" "$player1"; do kill -0 "$p" 2>/dev/null && fail "process $p still runs"; done
-pass "no wrapper, Piper or player process is left"
-[ ! -e "$pid_file" ] && pass "pid file removed" || fail "pid file still there"
+[ "$code" = 143 ] || fail "SPEECH-2: the wrapper exit code is $code, not 143"
+pass "SPEECH-2: after the stop script returns, no wrapper, Piper or player process of that Speech remains"
+[ ! -e "$pid_file" ] && pass "the stop script removed the pid file" || fail "the pid file is still there"
 
 log "== 3. One speaker at a time: the mod's stop script, then a new wrapper"
 start "Old reply."
@@ -113,14 +157,13 @@ kill -0 "$old" 2>/dev/null && fail "old wrapper $old still runs"
 [ -z "$(pgrep --parent "$old" || true)" ] && pass "old chain ended before the new speech ($old)" || fail "old chain left"
 [ "$(cat "$pid_file")" = "$new" ] && pass "pid file holds the new wrapper $new" || fail "pid file holds $(cat "$pid_file")"
 
-log "== 4. A stop that reaches only the wrapper also ends Piper and the player"
 kids="$(pgrep --parent "$new" | tr '\n' ' ')"
-kill "$new"
-wait "$new" 2>/dev/null || log "wrapper exit code $?"
-sleep 0.3
-for p in $kids; do kill -0 "$p" 2>/dev/null && fail "child $p still runs"; done
-pass "children $kids ended"
-[ ! -e "$pid_file" ] && pass "wrapper removed its own pid file" || fail "pid file left"
+[ "$(printf '%s' "$kids" | wc --words)" = 2 ] || fail "SPEECH-12: the wrapper $new has the children [$kids], not Piper and the player"
+kill -TERM "$new"
+expect_chain_end SPEECH-12 "$new" $kids
+wait "$new" 2>/dev/null || true
+pass "SPEECH-12: a TERM sent only to the wrapper also ends Piper and the player (pids $kids)"
+[ ! -e "$pid_file" ] && pass "the wrapper removed its own pid file" || fail "the pid file is still there"
 
 log "== 5. At exit the wrapper keeps a pid file that holds another pid"
 start "Third reply."
@@ -131,9 +174,12 @@ wait "$third" 2>/dev/null || true
 [ "$(cat "$pid_file" 2>/dev/null)" = 999999 ] && pass "pid file of another speech kept" || fail "pid file was removed or changed"
 rm --force "$pid_file"
 
-log "== 6. A stop with no speech is safe"
-bash "$mod/scripts/speak-stop.sh" || fail "mod stop script exit $? with no pid file"
-pass "mod stop script exit 0 with no pid file"
+[ ! -e "$pid_file" ] || fail "SPEECH-3: the pid file is there before the stop"
+code=0
+out="$(bash "$mod/scripts/speak-stop.sh" 2>&1)" || code=$?
+[ "$code" = 0 ] || fail "SPEECH-3: the stop script exits $code with no pid file, not 0"
+[ -z "$out" ] || fail "SPEECH-3: the stop script prints with no pid file: $out"
+pass "SPEECH-3: a stop with no pid file exits 0 and prints nothing"
 
 log "== 7. SPEECH-16: the mod stop script removes a pid file that holds no process id, prints one line and exits 1"
 for value in '' '-1' '12a' 'abc'; do
@@ -162,8 +208,8 @@ log "== 9. SPEECH-15: the mod stop script stops a real wrapper"
 start "Matched reply."
 real=$started
 bash "$mod/scripts/speak-stop.sh"
+expect_chain_end SPEECH-15 "$real"
 wait "$real" 2>/dev/null || true
-kill -0 "$real" 2>/dev/null && fail "SPEECH-15: the real wrapper $real still runs"
 [ ! -e "$pid_file" ] || fail "SPEECH-15: the pid file is still there after the real wrapper stopped"
 pass "SPEECH-15: a real wrapper is stopped"
 
@@ -194,6 +240,58 @@ kill -0 "$old_name" 2>/dev/null || fail "SPEECH-15: the speak-reply process $old
 pkill --parent "$old_name" || true
 kill "$old_name" 2>/dev/null || true
 pass "SPEECH-15: a speak-reply process is not stopped, pid file removed, exit 0"
+
+start "Clean environment reply."
+clean=$started
+clean_kids="$(pgrep --parent "$clean" | tr '\n' ' ')"
+[ "$(printf '%s' "$clean_kids" | wc --words)" = 2 ] || fail "SPEECH-5: the speech $clean has the children [$clean_kids], not Piper and the player"
+code=0
+env -i XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" PATH=/usr/bin:/bin bash "$mod/scripts/speak-stop.sh" || code=$?
+[ "$code" = 0 ] || fail "SPEECH-5: the stop script exits $code with no arguments and a clean environment, not 0"
+expect_chain_end SPEECH-5 "$clean" $clean_kids
+wait "$clean" 2>/dev/null || true
+[ ! -e "$pid_file" ] || fail "SPEECH-5: the pid file is still there"
+pass "SPEECH-5: the stop script with no arguments and a clean environment (only XDG_RUNTIME_DIR set) stops a Speech"
+
+saved_tmp="$TMPDIR"
+export TMPDIR="$work/text-files"
+mkdir --parents "$TMPDIR"
+start "Text file reply, ended by a stop."
+text_stop=$started
+[ -n "$(ls -A "$TMPDIR")" ] || fail "SPEECH-11: no text file in $TMPDIR while the speech plays"
+bash "$mod/scripts/speak-stop.sh"
+expect_chain_end SPEECH-11 "$text_stop"
+wait "$text_stop" 2>/dev/null || true
+[ -z "$(ls -A "$TMPDIR")" ] || fail "SPEECH-11: a text file is left after a stop: $(ls -A "$TMPDIR")"
+start "Text file reply, ended by a TERM."
+text_term=$started
+kill -TERM "$text_term"
+expect_chain_end SPEECH-11 "$text_term"
+wait "$text_term" 2>/dev/null || true
+[ -z "$(ls -A "$TMPDIR")" ] || fail "SPEECH-11: a text file is left after a TERM to the wrapper: $(ls -A "$TMPDIR")"
+export TMPDIR="$saved_tmp"
+pass "SPEECH-11: the temporary text file is gone after the wrapper exits, after a stop and after a TERM to the wrapper"
+
+start_with pw-stuck "Stuck reply."
+stuck_run=$started
+stuck_kids="$(pgrep --parent "$stuck_run" | tr '\n' ' ')"
+[ "$(printf '%s' "$stuck_kids" | wc --words)" = 2 ] || fail "SPEECH-18: the stuck speech $stuck_run has the children [$stuck_kids], not Piper and the player"
+own_pids="$own_pids $stuck_kids"
+bash "$mod/scripts/speak-stop.sh"
+t0="$(date +%s%N)"
+if out="$(expect_chain_end SPEECH-18 "$stuck_run" $stuck_kids 2>&1)"; then
+  fail "SPEECH-18: a process that ignores TERM passed the check"
+fi
+elapsed_ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+case "$out" in
+  *"SPEECH-18: still running after 5 seconds"*) ;;
+  *) fail "SPEECH-18: the check failed with another message: $out" ;;
+esac
+[ "$elapsed_ms" -ge 5000 ] || fail "SPEECH-18: the check gave up after $elapsed_ms ms, before 5 seconds"
+[ "$elapsed_ms" -lt 7000 ] || fail "SPEECH-18: the check waited $elapsed_ms ms, more than 5 seconds"
+kill -KILL $stuck_kids 2>/dev/null || true
+wait "$stuck_run" 2>/dev/null || true
+pass "SPEECH-18: the check waits up to 5 seconds, and a process that outlives the stop fails it after $elapsed_ms ms"
 
 log "== 10. SPEECH-7: both scripts agree on the pid file under another XDG_RUNTIME_DIR"
 export XDG_RUNTIME_DIR="$work/run-other"
