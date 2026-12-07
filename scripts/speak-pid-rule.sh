@@ -1,4 +1,4 @@
-# The pid rule of the speech scripts: the pid file location, the plain-id rule and the match rule.
+# The pid rule of the wrapper scripts: the pid file location, the plain-id rule and the match rule.
 # scripts/speak-wrapper.sh and scripts/speak-stop.sh source this file. It only defines variables and functions.
 # shellcheck shell=bash
 
@@ -15,7 +15,7 @@ speak_is_plain_id() {
   esac
 }
 
-# True when the process runs a speech script: argv[0] is the interpreter bash, and argv[1] ends in /speak-wrapper.sh.
+# True when the process runs a wrapper script: argv[0] is the interpreter bash, and argv[1] ends in /speak-wrapper.sh.
 # /proc/PID/cmdline holds each argument ended by a NUL byte, so it is read into an array.
 speak_is_wrapper() {
   local argv=()

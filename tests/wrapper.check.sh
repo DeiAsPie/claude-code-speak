@@ -207,13 +207,13 @@ for value in '' '-1' '12a' 'abc'; do
   pass "SPEECH-16: the pid file '$value' is removed, one line on standard error, exit 1"
 done
 
-log "== 8. SPEECH-13: the mod stop script kills no process that is not a speech script"
+log "== 8. SPEECH-13: the mod stop script kills no process that is not a wrapper script"
 sleep 30 &
 other=$!
 own_pids="$own_pids $other"
 printf '%s\n' "$other" > "$pid_file"
 bash "$mod/scripts/speak-stop.sh" || fail "SPEECH-13: the stop script exit $? with a stale pid file"
-kill -0 "$other" 2>/dev/null || fail "SPEECH-13: the stop script killed the process $other, which is not a speech script"
+kill -0 "$other" 2>/dev/null || fail "SPEECH-13: the stop script killed the process $other, which is not a wrapper script"
 [ ! -e "$pid_file" ] || fail "SPEECH-13: the stale pid file is still there"
 kill "$other"
 wait "$other" 2>/dev/null || true
