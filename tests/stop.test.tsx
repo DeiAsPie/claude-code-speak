@@ -8,6 +8,10 @@ type On = Parameters<TestBody>[1]
 const SPEAKER = '\u{F057E} Speak'
 const STOP = '\u{F04DB} Stop'
 
+/** The text of the speaker control's button: the speak label, or the stop label while speech plays. */
+const buttonText = async (control: { find: (query: { type: 'Button'; key: 'speak' }) => Promise<{ text: string } | null | undefined> }) =>
+  (await control.find({ type: 'Button', key: 'speak' }))?.text
+
 /**
  * Bottoms where a speech plays until a stop: the fake wrapper holds its process open
  * until the stop script runs, as the real one does until speak-stop ends its chain.
@@ -51,10 +55,10 @@ test('a second press stops the speech; the label shows a stop glyph while speech
   const control = await $.ui.mount(row('b1', 'Only block.'))
 
   await control.press({ key: 'speak' })
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe(STOP)
+  expect(await buttonText(control)).toBe(STOP)
 
   await control.press({ key: 'speak' })
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe(SPEAKER)
+  expect(await buttonText(control)).toBe(SPEAKER)
   expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Only block.', STOP_RUN])
   await control.unmount()
 })
@@ -75,8 +79,8 @@ test('a new speech stops the old one first (one speaker at a time)', async ($, o
     STOP_RUN,
     'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- New reply.',
   ])
-  expect((await old.find({ type: 'Button', key: 'speak' }))?.text).toBe(SPEAKER)
-  expect((await next.find({ type: 'Button', key: 'speak' }))?.text).toBe(STOP)
+  expect(await buttonText(old)).toBe(SPEAKER)
+  expect(await buttonText(next)).toBe(STOP)
   await old.unmount()
   await next.unmount()
 })
@@ -87,10 +91,10 @@ test('/speak last speaks the kept reply under its own id: its control shows the 
   const control = await $.ui.mount(row('b1', 'Only block.'))
 
   await speak($, 'last')
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe(STOP)
+  expect(await buttonText(control)).toBe(STOP)
 
   await control.press({ key: 'speak' })
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe(SPEAKER)
+  expect(await buttonText(control)).toBe(SPEAKER)
   expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Only block.', STOP_RUN])
   await control.unmount()
 })
@@ -99,10 +103,10 @@ test('a custom glyph and stop glyph show in the label', { options: { glyph: 'S',
   playingBottoms(on)
   await reply($, 't1', 'b1', 'Only block.')
   const control = await $.ui.mount(row('b1', 'Only block.'))
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe('S Speak')
+  expect(await buttonText(control)).toBe('S Speak')
 
   await control.press({ key: 'speak' })
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe('X Stop')
+  expect(await buttonText(control)).toBe('X Stop')
   await control.unmount()
 })
 
@@ -110,9 +114,9 @@ test('an empty glyph and an empty stop glyph show the plain Unicode glyphs, idle
   playingBottoms(on)
   await reply($, 't1', 'b1', 'Only block.')
   const control = await $.ui.mount(row('b1', 'Only block.'))
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{1F50A} Speak')
+  expect(await buttonText(control)).toBe('\u{1F50A} Speak')
 
   await control.press({ key: 'speak' })
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{23F9} Stop')
+  expect(await buttonText(control)).toBe('\u{23F9} Stop')
   await control.unmount()
 })
