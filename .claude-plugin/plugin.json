@@ -1,6 +1,5 @@
 {
   "name": "speak",
-  "version": "0.1.0",
   "description": "Speak a reply from a speaker control under its last block",
   "author": {
     "name": "DeiAsPie"
