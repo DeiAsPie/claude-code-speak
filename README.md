@@ -130,7 +130,7 @@ A marketplace install puts the plugin folder at `~/.claude/plugins/cache/claude-
 
 ## How a speech stops
 
-Each speech runs as one small shell script, `scripts/speak-wrapper.sh`.
+Each speech runs through one small shell script, the wrapper script, `scripts/speak-wrapper.sh`.
 It runs one Piper process into one `pw-play` process.
 The script reads named arguments, in any order: `--piper`, `--model`, `--sample-rate`, `--length-scale` and `--player`.
 The text comes on standard input. A missing or unknown argument makes the script exit with code 2 and print one usage line.
@@ -144,9 +144,9 @@ The folder is private (mode 0700) and the file is private (mode 0600).
 At exit, the script removes the file only if the file still holds its own process id.
 
 The mod has its own stop script, `scripts/speak-stop.sh`. It reads that file. It stops the child processes of that process id, then the process itself, and then removes the file.
-The stop script does two checks first. The file must hold only digits, a process id. And that process must be a speech script: its command line starts with `bash`, and its first argument ends in `/speak-wrapper.sh`. A process that only mentions the name, such as an editor with the script open, is not a speech script.
+The stop script does two checks first. The file must hold only digits, a process id. And that process must be the wrapper script: its command line starts with `bash`, and its first argument ends in `/speak-wrapper.sh`. A process that only mentions the name, such as an editor with the script open, is not the wrapper script.
 If the file holds no process id, the stop script prints one line on standard error, removes the file and exits with code 1.
-If the process is not a speech script, the file is old: the stop script removes it, stops nothing and exits with code 0.
+If the process is not the wrapper script, the file is old: the stop script removes it, stops nothing and exits with code 0.
 The file location and these two checks are defined once, in `scripts/speak-pid-rule.sh`. The wrapper and the stop script both read that file.
 
 The mod saves the text of the last reply in `${XDG_STATE_HOME:-~/.local/state}/speak-reply/last-reply.txt`.
@@ -202,15 +202,15 @@ cd ~/src/claude-code-speak
 bash tests/check.sh
 ```
 
-`tests/check.sh` is THE check command. It runs these checks in order, and it stops at the first failed check with a non-zero exit code:
+`tests/check.sh` is the check command. It runs these checks in order, and it stops at the first failed check with a non-zero exit code:
 
 1. `claude plugin validate .`
 2. `claude plugin test .`
 3. `bash tests/wrapper.check.sh`
 4. `bash tests/save-reply.check.sh`
 
-`tests/wrapper.check.sh` runs the speech script with a fake Piper and a fake player, and stops it with the stop script of the mod, `scripts/speak-stop.sh`.
-It also checks the pid rule: a stop ends only a speech script, and a pid file that holds no process id is removed with exit code 1.
+`tests/wrapper.check.sh` runs the wrapper script with a fake Piper and a fake player, and stops it with the stop script of the mod, `scripts/speak-stop.sh`.
+It also checks the pid rule: a stop ends only the wrapper script, and a pid file that holds no process id is removed with exit code 1.
 The checks need no script in `~/.local/bin`.
 
 ## License

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# THE check command of the mod. It runs each check in order, and it stops at the first failed check.
+# The check command of the mod. It runs each check in order, and it stops at the first failed check.
 # Usage: bash tests/check.sh
 set -u
 mod="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$mod"
+cd "$mod" || exit 1
 
 # Run one check. A failed check stops the command with a non-zero exit code.
 run() {

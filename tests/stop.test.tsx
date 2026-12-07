@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { fromModRoot, later, reply, row, SAVE_SCRIPT, speak, speechEnd } from './support'
+import { fromModRoot, later, reply, row, SAVE_SCRIPT, spawnCall, speak, speechEnd } from './support'
 
 type On = Parameters<TestBody>[1]
 
@@ -71,7 +71,7 @@ test('a second press stops the speech; the label shows a stop glyph while speech
   await speechEnd()
   expect(await buttonText(control)).toBe(SPEAKER)
   expect(toasts).toEqual([])
-  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh --piper /home/u/.local/bin/piper --model /home/u/.local/share/piper-voices/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- Only block.', STOP_RUN])
+  expect(calls).toEqual([STOP_RUN, spawnCall('Only block.'), STOP_RUN])
   await control.unmount()
 })
 
@@ -101,9 +101,9 @@ test('speech_1_a_new_speech_stops_the_old_one_first', async ($, on) => {
 
   expect(calls).toEqual([
     STOP_RUN,
-    'spawn bash /mod/scripts/speak-wrapper.sh --piper /home/u/.local/bin/piper --model /home/u/.local/share/piper-voices/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- Old reply.',
+    spawnCall('Old reply.'),
     STOP_RUN,
-    'spawn bash /mod/scripts/speak-wrapper.sh --piper /home/u/.local/bin/piper --model /home/u/.local/share/piper-voices/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- New reply.',
+    spawnCall('New reply.'),
   ])
   expect(await buttonText(old)).toBe(SPEAKER)
   expect(await buttonText(next)).toBe(STOP)
@@ -122,7 +122,7 @@ test('/speak last speaks the kept reply under its own id: its control shows the 
 
   await control.press({ key: 'speak' })
   expect(await buttonText(control)).toBe(SPEAKER)
-  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh --piper /home/u/.local/bin/piper --model /home/u/.local/share/piper-voices/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- Only block.', STOP_RUN])
+  expect(calls).toEqual([STOP_RUN, spawnCall('Only block.'), STOP_RUN])
   await control.unmount()
 })
 

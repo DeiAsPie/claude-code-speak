@@ -40,6 +40,9 @@ export const MOD_ROOT = '/mod'
  * so that a check does not depend on where the mod is.
  */
 export const fromModRoot = (argv: readonly string[]): string[] => argv.map(arg => arg.replace(/^\/.*(?=\/scripts\/[\w-]+\.sh$)/, MOD_ROOT))
+/** The record of the speech process request for a text, as the stop tests list it: the wrapper script with the settings of the tests. */
+export const spawnCall = (input: string): string =>
+  `spawn bash ${MOD_ROOT}/scripts/speak-wrapper.sh --piper ${HOME}/.local/bin/piper --model ${VOICE_DIR}/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- ${input}`
 /** The value that follows a flag in an argv: the named argument of a process request. */
 export const valueAfter = (argv: readonly string[], flag: string): string | undefined => argv[argv.indexOf(flag) + 1]
 /** A voice settings file with a sample rate. */
