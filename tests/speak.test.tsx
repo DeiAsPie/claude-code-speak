@@ -46,7 +46,7 @@ test('speech_4_a_failed_spawn_shows_the_reason_in_a_toast_and_the_control_stays_
   await last.press({ key: 'speak' })
   await speechEnd()
 
-  expect(seen.toasts.some(toast => toast.includes('pw-play: no audio device'))).toBe(true)
+  expect(seen.toasts.some(toast => toast.startsWith('Speak: the speech did not start.') && toast.includes('pw-play: no audio device'))).toBe(true)
   expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{F057E} Speak')
   await last.unmount()
 })
@@ -59,7 +59,7 @@ test('speech_4_a_non_zero_exit_shows_the_code_in_a_toast_and_the_control_stays_i
   await last.press({ key: 'speak' })
   await speechEnd()
 
-  expect(seen.toasts.some(toast => toast.includes('exited with code 3'))).toBe(true)
+  expect(seen.toasts).toEqual(['Speak: the speech stopped with an error (the wrapper script exited with code 3).'])
   expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{F057E} Speak')
   await last.unmount()
 })
@@ -85,7 +85,7 @@ test('speech_4_a_wrapper_exit_with_code_2_shows_the_code_in_a_toast', async ($, 
   await last.press({ key: 'speak' })
   await speechEnd()
 
-  expect(seen.toasts.some(toast => toast.includes('exited with code 2'))).toBe(true)
+  expect(seen.toasts).toEqual(['Speak: the speech stopped with an error (the wrapper script exited with code 2).'])
   await last.unmount()
 })
 

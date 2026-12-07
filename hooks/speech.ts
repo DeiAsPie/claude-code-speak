@@ -56,7 +56,7 @@ export async function startSpeech($: EngineInterface, reply: { id: string; text:
       const { code } = step.value
       // Code 143 is the TERM trap of the wrapper: a stop, not a failure.
       // A speech that nobody stopped and that ends with another non-zero code failed.
-      if (code !== null && code !== 0 && code !== 143 && (await read($, speaking)) === reply.id) throw new Error(`the wrapper script exited with code ${code}`)
+      if (code !== null && code !== 0 && code !== 143 && (await read($, speaking)) === reply.id) $.ui.toast(`Speak: the speech stopped with an error (the wrapper script exited with code ${code}).`)
     } catch (error) {
       $.ui.toast(`Speak: the speech did not start. ${reasonOf(error)}`)
     } finally {
