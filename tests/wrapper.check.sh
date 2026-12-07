@@ -256,6 +256,37 @@ pkill --parent "$old_name" || true
 kill "$old_name" 2>/dev/null || true
 pass "SPEECH-15: a speak-reply process is not stopped, pid file removed, exit 0"
 
+log "== 9d. SPEECH-15: an sh interpreter that runs a script named speak-wrapper.sh is not stopped"
+mkdir "$work/sh-case" "$work/bak-case"
+printf 'sleep 30\n:\n' > "$work/sh-case/speak-wrapper.sh"
+sh "$work/sh-case/speak-wrapper.sh" &
+sh_like=$!
+own_pids="$own_pids $sh_like"
+printf '%s\n' "$sh_like" > "$pid_file"
+code=0
+bash "$mod/scripts/speak-stop.sh" || code=$?
+[ "$code" = 0 ] || fail "SPEECH-15: the stop script exit $code with an sh process"
+kill -0 "$sh_like" 2>/dev/null || fail "SPEECH-15: the sh process $sh_like was stopped"
+[ ! -e "$pid_file" ] || fail "SPEECH-15: the pid file of the sh process is still there"
+pkill --parent "$sh_like" || true
+kill "$sh_like" 2>/dev/null || true
+pass "SPEECH-15: an sh process that runs speak-wrapper.sh is not stopped, pid file removed, exit 0"
+
+log "== 9e. SPEECH-15: bash that runs a script whose name only starts with speak-wrapper.sh is not stopped"
+printf 'sleep 30\n:\n' > "$work/bak-case/speak-wrapper.sh.bak"
+bash "$work/bak-case/speak-wrapper.sh.bak" &
+bak_like=$!
+own_pids="$own_pids $bak_like"
+printf '%s\n' "$bak_like" > "$pid_file"
+code=0
+bash "$mod/scripts/speak-stop.sh" || code=$?
+[ "$code" = 0 ] || fail "SPEECH-15: the stop script exit $code with a speak-wrapper.sh.bak process"
+kill -0 "$bak_like" 2>/dev/null || fail "SPEECH-15: the speak-wrapper.sh.bak process $bak_like was stopped"
+[ ! -e "$pid_file" ] || fail "SPEECH-15: the pid file of the speak-wrapper.sh.bak process is still there"
+pkill --parent "$bak_like" || true
+kill "$bak_like" 2>/dev/null || true
+pass "SPEECH-15: a bash process that runs speak-wrapper.sh.bak is not stopped, pid file removed, exit 0"
+
 start "Clean environment reply."
 clean=$started
 clean_kids="$(pgrep --parent "$clean" | tr '\n' ' ')"
@@ -286,6 +317,16 @@ wait "$text_term" 2>/dev/null || true
 [ -z "$(ls -A "$TMPDIR")" ] || fail "SPEECH-11: a text file is left after a TERM to the wrapper: $(ls -A "$TMPDIR")"
 export TMPDIR="$saved_tmp"
 pass "SPEECH-11: the temporary text file is gone after the wrapper exits, after a stop and after a TERM to the wrapper"
+
+sleep 3 &
+slow_end=$!
+own_pids="$own_pids $slow_end"
+t0="$(date +%s%N)"
+expect_chain_end SPEECH-18 "$slow_end"
+elapsed_ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+[ "$elapsed_ms" -ge 2500 ] || fail "SPEECH-18: the chain of 3 seconds ended after $elapsed_ms ms, so the check did not wait for it"
+wait "$slow_end" 2>/dev/null || true
+pass "SPEECH-18: a chain that ends after about 3 seconds passes the wait of 5 seconds ($elapsed_ms ms)"
 
 start_with pw-stuck "Stuck reply."
 stuck_run=$started
