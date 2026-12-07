@@ -1,4 +1,4 @@
-/** The label of the speaker control while its speech plays. */
+/** The glyph of the speaker control while its speech plays. */
 export const STOP_GLYPH = '\u{23F9}'
 
 /** The label of the speaker control: a glyph and a word. */

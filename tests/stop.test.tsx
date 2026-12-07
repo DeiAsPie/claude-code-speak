@@ -51,7 +51,7 @@ test('a second press stops the speech; the label shows a stop glyph while speech
   const control = await $.ui.mount(row('b1', 'Only block.'))
 
   await control.press({ key: 'speak' })
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toContain(STOP)
+  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe(STOP)
 
   await control.press({ key: 'speak' })
   expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toContain(SPEAKER)
@@ -76,7 +76,7 @@ test('a new speech stops the old one first (one speaker at a time)', async ($, o
     'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- New reply.',
   ])
   expect((await old.find({ type: 'Button', key: 'speak' }))?.text).toContain(SPEAKER)
-  expect((await next.find({ type: 'Button', key: 'speak' }))?.text).toContain(STOP)
+  expect((await next.find({ type: 'Button', key: 'speak' }))?.text).toBe(STOP)
   await old.unmount()
   await next.unmount()
 })
@@ -87,7 +87,7 @@ test('/speak last speaks the kept reply under its own id: its control shows the 
   const control = await $.ui.mount(row('b1', 'Only block.'))
 
   await speak($, 'last')
-  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toContain(STOP)
+  expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toBe(STOP)
 
   await control.press({ key: 'speak' })
   expect((await control.find({ type: 'Button', key: 'speak' }))?.text).toContain(SPEAKER)
