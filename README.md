@@ -143,11 +143,11 @@ ${XDG_RUNTIME_DIR:-/tmp}/speak-reply/pid
 The folder is private (mode 0700) and the file is private (mode 0600).
 At exit, the script removes the file only if the file still holds its own process id.
 
-A stop script reads that file. It stops the child processes of that process id, then the process itself, and then removes the file.
-The mod has its own stop script, `scripts/speak-stop.sh`.
-The stop script also does two checks: the file must hold a process id, and that process must be a speech script.
-If the process is not a speech script, the file is old: the stop script removes it and stops nothing.
-The mod also stops a speech that the old `speak-reply` script started, because both use the same file.
+The mod has its own stop script, `scripts/speak-stop.sh`. It reads that file. It stops the child processes of that process id, then the process itself, and then removes the file.
+The stop script does two checks first. The file must hold only digits, a process id. And that process must be a speech script: its command line starts with `bash`, and its first argument ends in `/speak-wrapper.sh`. A process that only mentions the name, such as an editor with the script open, is not a speech script.
+If the file holds no process id, the stop script prints one line on standard error, removes the file and exits with code 1.
+If the process is not a speech script, the file is old: the stop script removes it, stops nothing and exits with code 0.
+The file location and these two checks are defined once, in `scripts/speak-pid-rule.sh`. The wrapper and the stop script both read that file.
 
 The mod saves the text of the last reply in `${XDG_STATE_HOME:-~/.local/state}/speak-reply/last-reply.txt`.
 Only you can read it (folder mode 0700, file mode 0600). `/speak last` reads this file only when the session has no reply yet.
@@ -210,6 +210,7 @@ bash tests/check.sh
 4. `bash tests/save-reply.check.sh`
 
 `tests/wrapper.check.sh` runs the speech script with a fake Piper and a fake player, and stops it with the stop script of the mod, `scripts/speak-stop.sh`.
+It also checks the pid rule: a stop ends only a speech script, and a pid file that holds no process id is removed with exit code 1.
 The checks need no script in `~/.local/bin`.
 
 ## License
