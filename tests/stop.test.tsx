@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { fromModRoot, reply, row, SAVE_SCRIPT, speak } from './support'
+import { fromModRoot, later, reply, row, SAVE_SCRIPT, spawnCall, speak, speechEnd } from './support'
 
 type On = Parameters<TestBody>[1]
 
@@ -16,10 +16,14 @@ const buttonText = async (control: { find: (query: { type: 'Button'; key: 'speak
  * Bottoms where a speech plays until a stop: the fake wrapper holds its process open
  * until the stop script runs, as the real one does until speak-stop ends its chain.
  * calls records each process the mod starts, in order.
+ * The stop script returns stopLagMs after the speech process ended.
+ * With firstSpawnFails, the first speech process ends with an error instead of an exit code.
  */
-function playingBottoms(on: On): { calls: string[] } {
+function playingBottoms(on: On, endDelayMs?: number, stopLagMs = 0, firstSpawnFails = false): { calls: string[]; toasts: string[] } {
   const calls: string[] = []
+  const toasts: string[] = []
   let release: (() => void)[] = []
+  let spawned = 0
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
@@ -29,28 +33,39 @@ function playingBottoms(on: On): { calls: string[] } {
   on('fs.list', () => ({ value: [{ name: 'en_US-mike-medium.onnx', kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false }] }))
   on('fs.read', () => ({ value: JSON.stringify({ audio: { sample_rate: 22050 } }) }))
   on('fs.exists', () => ({ value: true }))
-  on('ui.toast', () => ({ value: undefined }))
-  on('process.run', (_, e) => {
+  on('ui.toast', (_, e) => {
+    toasts.push(String((e as { text?: unknown }).text))
+    return { value: undefined }
+  })
+  on('process.run', async (_, e) => {
     const argv = fromModRoot(e.argv)
     // The check for the player and the save of the reply are not a stop: they end no speech.
     if (argv.join(' ').includes('command -v') || argv[1] === SAVE_SCRIPT) return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     calls.push(`run ${argv.join(' ')}`)
-    for (const done of release) done()
+    const ending = release
     release = []
+    for (const done of ending) {
+      if (endDelayMs === undefined) done()
+      else later(endDelayMs, done)
+    }
+    if (stopLagMs > 0) await new Promise<void>(done => later(stopLagMs, done))
     return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('process.spawn', async function* (_, e) {
     calls.push(`spawn ${fromModRoot(e.argv).join(' ')} <- ${e.input ?? ''}`)
+    spawned += 1
+    const isFirst = spawned === 1
     await new Promise<void>(done => release.push(done))
+    if (firstSpawnFails && isFirst) return { deny: 'pw-play: no audio device' }
     return { value: { code: 143, signal: null } }
   })
-  return { calls }
+  return { calls, toasts }
 }
 
 const STOP_RUN = 'run bash /mod/scripts/speak-stop.sh'
 
 test('a second press stops the speech; the label shows a stop glyph while speech plays', async ($, on) => {
-  const { calls } = playingBottoms(on)
+  const { calls, toasts } = playingBottoms(on)
   await reply($, 't1', 'b1', 'Only block.')
   const control = await $.ui.mount(row('b1', 'Only block.'))
 
@@ -58,12 +73,28 @@ test('a second press stops the speech; the label shows a stop glyph while speech
   expect(await buttonText(control)).toBe(STOP)
 
   await control.press({ key: 'speak' })
+  await speechEnd()
   expect(await buttonText(control)).toBe(SPEAKER)
-  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Only block.', STOP_RUN])
+  expect(toasts).toEqual([])
+  expect(calls).toEqual([STOP_RUN, spawnCall('Only block.'), STOP_RUN])
   await control.unmount()
 })
 
-test('a new speech stops the old one first (one speaker at a time)', async ($, on) => {
+test('a speech that ends before the stop script returns shows no failure toast', async ($, on) => {
+  const { toasts } = playingBottoms(on, undefined, 30)
+  await reply($, 't1', 'b1', 'Only block.')
+  const control = await $.ui.mount(row('b1', 'Only block.'))
+
+  await control.press({ key: 'speak' })
+  await control.press({ key: 'speak' })
+  await speechEnd(60)
+
+  expect(toasts).toEqual([])
+  expect(await buttonText(control)).toBe(SPEAKER)
+  await control.unmount()
+})
+
+test('speech_1_a_new_speech_stops_the_old_one_first', async ($, on) => {
   const { calls } = playingBottoms(on)
   await reply($, 't1', 'b1', 'Old reply.')
   await reply($, 't2', 'b2', 'New reply.')
@@ -75,12 +106,13 @@ test('a new speech stops the old one first (one speaker at a time)', async ($, o
 
   expect(calls).toEqual([
     STOP_RUN,
-    'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Old reply.',
+    spawnCall('Old reply.'),
     STOP_RUN,
-    'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- New reply.',
+    spawnCall('New reply.'),
   ])
   expect(await buttonText(old)).toBe(SPEAKER)
   expect(await buttonText(next)).toBe(STOP)
+  await next.press({ key: 'speak' })
   await old.unmount()
   await next.unmount()
 })
@@ -95,7 +127,7 @@ test('/speak last speaks the kept reply under its own id: its control shows the 
 
   await control.press({ key: 'speak' })
   expect(await buttonText(control)).toBe(SPEAKER)
-  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Only block.', STOP_RUN])
+  expect(calls).toEqual([STOP_RUN, spawnCall('Only block.'), STOP_RUN])
   await control.unmount()
 })
 
@@ -107,6 +139,7 @@ test('a custom glyph and stop glyph show in the label', { options: { glyph: 'S',
 
   await control.press({ key: 'speak' })
   expect(await buttonText(control)).toBe('X Stop')
+  await control.press({ key: 'speak' })
   await control.unmount()
 })
 
@@ -118,5 +151,66 @@ test('an empty glyph and an empty stop glyph show the plain Unicode glyphs, idle
 
   await control.press({ key: 'speak' })
   expect(await buttonText(control)).toBe('\u{23F9} Stop')
+  await control.press({ key: 'speak' })
   await control.unmount()
+})
+
+test('speech_14_the_end_of_an_older_speech_keeps_the_stop_glyph_of_the_newer_reply', async ($, on) => {
+  // The old speech ends 50 ms after the stop, so its end comes after the newer speech has started.
+  playingBottoms(on, 50)
+  await reply($, 't1', 'b1', 'Old reply.')
+  await reply($, 't2', 'b2', 'New reply.')
+  const old = await $.ui.mount(row('b1', 'Old reply.'))
+  const next = await $.ui.mount(row('b2', 'New reply.'))
+
+  await old.press({ key: 'speak' })
+  await next.press({ key: 'speak' })
+
+  expect(await buttonText(next)).toBe(STOP)
+  expect(await buttonText(old)).toBe(SPEAKER)
+
+  await next.press({ key: 'speak' })
+  await speechEnd(120)
+  await old.unmount()
+  await next.unmount()
+})
+
+test('speech_14_the_end_of_an_older_speech_of_the_same_reply_keeps_the_stop_glyph_and_shows_no_toast', async ($, on) => {
+  // The old speech ends 50 ms after the stop, so its end comes after the new speech of the same reply has started.
+  const { toasts } = playingBottoms(on, 50)
+  await reply($, 't1', 'b1', 'Only block.')
+  const control = await $.ui.mount(row('b1', 'Only block.'))
+
+  await control.press({ key: 'speak' })
+  await speak($, 'last')
+  await speechEnd(120)
+
+  expect(await buttonText(control)).toBe(STOP)
+  expect(toasts).toEqual([])
+
+  await control.press({ key: 'speak' })
+  await speechEnd(120)
+  expect(await buttonText(control)).toBe(SPEAKER)
+  await control.unmount()
+})
+
+test('speech_14_the_failed_end_of_an_older_speech_shows_no_toast_after_a_newer_speech_started', async ($, on) => {
+  // The old speech process fails 50 ms after the stop, so its failure comes after the newer speech has started.
+  const { toasts } = playingBottoms(on, 50, 0, true)
+  await reply($, 't1', 'b1', 'Old reply.')
+  await reply($, 't2', 'b2', 'New reply.')
+  const old = await $.ui.mount(row('b1', 'Old reply.'))
+  const next = await $.ui.mount(row('b2', 'New reply.'))
+
+  await old.press({ key: 'speak' })
+  await next.press({ key: 'speak' })
+  await speechEnd(120)
+
+  expect(toasts).toEqual([])
+  expect(await buttonText(next)).toBe(STOP)
+
+  await next.press({ key: 'speak' })
+  await speechEnd(120)
+  await old.unmount()
+  await next.unmount()
 })

@@ -23,6 +23,10 @@ export type World = {
   hasPiper?: boolean
   /** Is the player installed? */
   hasPlayer?: boolean
+  /** The reason a speech process cannot start: the spawn is refused with it, so its first pull fails with the reason. */
+  spawnError?: string
+  /** The exit code of the speech process; 0 when left out. */
+  spawnCode?: number
 }
 
 /** The home folder in the tests. */
@@ -36,6 +40,11 @@ export const MOD_ROOT = '/mod'
  * so that a check does not depend on where the mod is.
  */
 export const fromModRoot = (argv: readonly string[]): string[] => argv.map(arg => arg.replace(/^\/.*(?=\/scripts\/[\w-]+\.sh$)/, MOD_ROOT))
+/** The record of the speech process request for a text, as the stop tests list it: the wrapper script with the settings of the tests. */
+export const spawnCall = (input: string): string =>
+  `spawn bash ${MOD_ROOT}/scripts/speak-wrapper.sh --piper ${HOME}/.local/bin/piper --model ${VOICE_DIR}/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- ${input}`
+/** The value that follows a flag in an argv: the named argument of a process request. */
+export const valueAfter = (argv: readonly string[], flag: string): string | undefined => argv[argv.indexOf(flag) + 1]
 /** A voice settings file with a sample rate. */
 export const voiceSettings = (sampleRate: number) => JSON.stringify({ audio: { sample_rate: sampleRate } })
 
@@ -103,7 +112,8 @@ export function bottoms(on: On, world: World = {}): Seen {
   })
   on('process.spawn', async function* (_, e) {
     seen.spawns.push({ argv: fromModRoot(e.argv), input: e.input })
-    return { value: { code: 0, signal: null } }
+    if (world.spawnError !== undefined) return { deny: world.spawnError }
+    return { value: { code: world.spawnCode ?? 0, signal: null } }
   })
   return seen
 }
@@ -129,6 +139,8 @@ export const SAVE_SCRIPT = `${MOD_ROOT}/scripts/save-reply.sh`
 export type Machine = {
   /** Text given to each speech wrapper, in order. */
   spoken: string[]
+  /** The argv of each speech wrapper process request, in order. */
+  argvs: (readonly string[])[]
   /** Each command run to the end, as one line. */
   runs: string[]
   /** The fake disk: path to text. */
@@ -142,7 +154,7 @@ const RUN_OK = { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, 
  * The save script writes the fake disk, and $.fs.read reads it.
  */
 export function machine(on: On, env: Record<string, string> = { HOME }): Machine {
-  const seen: Machine = { spoken: [], runs: [], disk: new Map() }
+  const seen: Machine = { spoken: [], argvs: [], runs: [], disk: new Map() }
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
@@ -166,6 +178,7 @@ export function machine(on: On, env: Record<string, string> = { HOME }): Machine
   })
   on('process.spawn', async function* (_, e) {
     seen.spoken.push(e.input ?? '')
+    seen.argvs.push(fromModRoot(e.argv))
     return { value: { code: 0, signal: null } }
   })
   return seen
@@ -180,8 +193,13 @@ export async function speak($: Engine, args: string): Promise<string | undefined
 // The test runner has timers; the mod types hold no timer type.
 declare function setTimeout(done: () => void, ms: number): unknown
 
+/** Run a function after ms milliseconds. */
+export const later = (ms: number, done: () => void): void => {
+  setTimeout(done, ms)
+}
+
 /** Let the speech loop, which runs after the command returns, reach its end. */
-export const speechEnd = () => new Promise<void>(done => setTimeout(done, 20))
+export const speechEnd = (ms = 20) => new Promise<void>(done => later(ms, done))
 
 /** One full turn of the main loop with one reply. */
 export async function reply($: Engine, turnId: string, uuid: string, value: string): Promise<void> {

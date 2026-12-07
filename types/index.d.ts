@@ -6,6 +6,9 @@ export type Block = {
   text: string
 }
 
+/** The speech that plays now: the id of its reply, and the number of its start. */
+export type Speaking = { id: string; start: number }
+
 /** A finished reply: all its text blocks, with no tool output. */
 export type Reply = {
   /** The turn id of the reply. */
@@ -25,8 +28,10 @@ declare module 'claude-code' {
       blocks: Shaped<Block[]>
       /** Finished replies, newest last, bounded. */
       replies: Shaped<Reply[]>
-      /** Id of the reply that speaks now, or null. */
-      speaking: Shaped<string | null>
+      /** The speech that plays now, or null. */
+      speaking: Shaped<Speaking | null>
+      /** How many speeches started: the number of the latest start. */
+      starts: Shaped<number>
     }
   }
 }

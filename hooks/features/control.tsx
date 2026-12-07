@@ -4,11 +4,11 @@ import type { On, PluginOptions } from 'claude-code'
 import { controlLabel, hintFor } from '../../src/control'
 import { replyForRow } from '../../src/replies'
 import { toggleSpeech } from '../speech'
-import type { Reply } from '../../types'
+import type { Reply, Speaking } from '../../types'
 
 // The state library reads each atom from a const of the file that uses it.
 const replies = atom({ plugin: 'speak', key: 'replies' } as const, [] as Reply[], { shape: 'replies-1' })
-const speaking = atom({ plugin: 'speak', key: 'speaking' } as const, null as string | null, { shape: 'speaking-1' })
+const speaking = atom({ plugin: 'speak', key: 'speaking' } as const, null as Speaking | null, { shape: 'speaking-2' })
 
 /** Draw the speaker control under the last block of a finished reply. */
 export const registerControl = (on: On, options: PluginOptions): void => {
@@ -17,7 +17,7 @@ export const registerControl = (on: On, options: PluginOptions): void => {
     if (reply === undefined) return next(e)
 
     const { Box, Button, Text } = $.ui.resolve(e)
-    const isSpeaking = (await read($, speaking)) === reply.id
+    const isSpeaking = (await read($, speaking))?.id === reply.id
     const hint = hintFor(e.viewport)
 
     return (

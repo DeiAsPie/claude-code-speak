@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { HOME, LAST_REPLY, machine, reply, speak, speechEnd, startTurn } from './support'
+import { HOME, LAST_REPLY, machine, reply, row, speak, speechEnd, startTurn } from './support'
 
 test('tracer bullet: /speak last speaks the latest reply', async ($, on) => {
   const seen = machine(on)
@@ -41,6 +41,27 @@ test('/speak last with no saved reply says so and starts no speech', async ($, o
 
   expect(await speak($, 'last')).toBe('No saved reply yet.')
   expect(seen.spoken).toEqual([])
+})
+
+test('speech_10_a_press_a_speak_last_and_auto_speak_send_the_same_process_request', async ($, on) => {
+  const seen = machine(on)
+  await reply($, 't1', 'b1', 'Pressed reply.')
+  const control = await $.ui.mount(row('b1', 'Pressed reply.'))
+  await control.press({ key: 'speak' })
+  await speechEnd()
+  await control.unmount()
+
+  await reply($, 't2', 'b2', 'Kept reply.')
+  await speak($, 'last')
+  await speechEnd()
+
+  await speak($, 'on')
+  await reply($, 't3', 'b3', 'Auto reply.')
+  await speechEnd()
+
+  expect(seen.argvs).toHaveLength(3)
+  expect(seen.argvs[1]).toEqual(seen.argvs[0])
+  expect(seen.argvs[2]).toEqual(seen.argvs[0])
 })
 
 test('/speak stop stops the speech through the stop script and starts none', async ($, on) => {

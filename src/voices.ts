@@ -2,6 +2,9 @@
 export const voiceDir = (home: string): string => `${home}/.local/share/piper-voices`
 export const piperPath = (home: string): string => `${home}/.local/bin/piper`
 
+/** What one speech needs: the Piper program, the voice model file, its sample rate and the Piper length scale. */
+export type SpeechPlan = { piper: string; model: string; sampleRate: number; speed: number }
+
 /** The sample rate when the voice settings file does not give one. */
 export const DEFAULT_SAMPLE_RATE = 22050
 
