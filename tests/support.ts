@@ -25,6 +25,8 @@ export type World = {
   hasPlayer?: boolean
   /** The reason a speech process cannot start: the spawn is refused with it, so its first pull fails with the reason. */
   spawnError?: string
+  /** The exit code of the speech process; 0 when left out. */
+  spawnCode?: number
 }
 
 /** The home folder in the tests. */
@@ -108,7 +110,7 @@ export function bottoms(on: On, world: World = {}): Seen {
   on('process.spawn', async function* (_, e) {
     seen.spawns.push({ argv: fromModRoot(e.argv), input: e.input })
     if (world.spawnError !== undefined) return { deny: world.spawnError }
-    return { value: { code: 0, signal: null } }
+    return { value: { code: world.spawnCode ?? 0, signal: null } }
   })
   return seen
 }

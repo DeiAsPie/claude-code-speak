@@ -24,8 +24,9 @@ function speechRequest(plan: SpeechPlan, text: string, wrapper: string) {
 
 /** Stop the speech that plays now, with its whole process chain. */
 export async function stopSpeech($: EngineInterface): Promise<void> {
-  await $.process.run(['bash', script($, 'speak-stop.sh')])
+  // The state clears first: the end of the stopped speech process is then no failure.
   await update($, speaking, () => null)
+  await $.process.run(['bash', script($, 'speak-stop.sh')])
 }
 
 /** The reason of a failed start, as the user reads it. */
@@ -49,7 +50,12 @@ export async function startSpeech($: EngineInterface, reply: { id: string; text:
   // The child lives as long as this loop, so the loop runs after the hook returns.
   void (async () => {
     try {
-      for await (const piece of $.process.spawn(request)) void piece
+      const child = $.process.spawn(request)
+      let step = await child.next()
+      while (!step.done) step = await child.next()
+      const { code } = step.value
+      // A speech that nobody stopped and that ends with a non-zero code failed.
+      if (code !== null && code !== 0 && (await read($, speaking)) === reply.id) throw new Error(`the wrapper script exited with code ${code}`)
     } catch (error) {
       $.ui.toast(`Speak: the speech did not start. ${reasonOf(error)}`)
     } finally {

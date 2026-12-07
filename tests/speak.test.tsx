@@ -51,6 +51,31 @@ test('speech_4_a_failed_spawn_shows_the_reason_in_a_toast_and_the_control_stays_
   await last.unmount()
 })
 
+test('speech_4_a_non_zero_exit_shows_the_code_in_a_toast_and_the_control_stays_idle', async ($, on) => {
+  const seen = bottoms(on, { spawnCode: 3 })
+  await finishedReply($)
+
+  const last = await $.ui.mount(row('b2', 'Last block.'))
+  await last.press({ key: 'speak' })
+  await speechEnd()
+
+  expect(seen.toasts.some(toast => toast.includes('exited with code 3'))).toBe(true)
+  expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{F057E} Speak')
+  await last.unmount()
+})
+
+test('a speech that ends with exit code 0 shows no toast', async ($, on) => {
+  const seen = bottoms(on)
+  await finishedReply($)
+
+  const last = await $.ui.mount(row('b2', 'Last block.'))
+  await last.press({ key: 'speak' })
+  await speechEnd()
+
+  expect(seen.toasts).toEqual([])
+  await last.unmount()
+})
+
 test('a subagent reply block is not part of the reply', async ($, on) => {
   const seen = bottoms(on)
   await startTurn($)

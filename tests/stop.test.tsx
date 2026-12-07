@@ -16,9 +16,11 @@ const buttonText = async (control: { find: (query: { type: 'Button'; key: 'speak
  * Bottoms where a speech plays until a stop: the fake wrapper holds its process open
  * until the stop script runs, as the real one does until speak-stop ends its chain.
  * calls records each process the mod starts, in order.
+ * The stop script returns stopLagMs after the speech process ended.
  */
-function playingBottoms(on: On, endDelayMs?: number): { calls: string[] } {
+function playingBottoms(on: On, endDelayMs?: number, stopLagMs = 0): { calls: string[]; toasts: string[] } {
   const calls: string[] = []
+  const toasts: string[] = []
   let release: (() => void)[] = []
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
@@ -29,8 +31,11 @@ function playingBottoms(on: On, endDelayMs?: number): { calls: string[] } {
   on('fs.list', () => ({ value: [{ name: 'en_US-mike-medium.onnx', kind: 'file' as const, size: 1, mtimeMs: 0, isLink: false }] }))
   on('fs.read', () => ({ value: JSON.stringify({ audio: { sample_rate: 22050 } }) }))
   on('fs.exists', () => ({ value: true }))
-  on('ui.toast', () => ({ value: undefined }))
-  on('process.run', (_, e) => {
+  on('ui.toast', (_, e) => {
+    toasts.push(String((e as { text?: unknown }).text))
+    return { value: undefined }
+  })
+  on('process.run', async (_, e) => {
     const argv = fromModRoot(e.argv)
     // The check for the player and the save of the reply are not a stop: they end no speech.
     if (argv.join(' ').includes('command -v') || argv[1] === SAVE_SCRIPT) return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -41,6 +46,7 @@ function playingBottoms(on: On, endDelayMs?: number): { calls: string[] } {
       if (endDelayMs === undefined) done()
       else later(endDelayMs, done)
     }
+    if (stopLagMs > 0) await new Promise<void>(done => later(stopLagMs, done))
     return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('process.spawn', async function* (_, e) {
@@ -48,13 +54,13 @@ function playingBottoms(on: On, endDelayMs?: number): { calls: string[] } {
     await new Promise<void>(done => release.push(done))
     return { value: { code: 143, signal: null } }
   })
-  return { calls }
+  return { calls, toasts }
 }
 
 const STOP_RUN = 'run bash /mod/scripts/speak-stop.sh'
 
 test('a second press stops the speech; the label shows a stop glyph while speech plays', async ($, on) => {
-  const { calls } = playingBottoms(on)
+  const { calls, toasts } = playingBottoms(on)
   await reply($, 't1', 'b1', 'Only block.')
   const control = await $.ui.mount(row('b1', 'Only block.'))
 
@@ -62,8 +68,24 @@ test('a second press stops the speech; the label shows a stop glyph while speech
   expect(await buttonText(control)).toBe(STOP)
 
   await control.press({ key: 'speak' })
+  await speechEnd()
   expect(await buttonText(control)).toBe(SPEAKER)
+  expect(toasts).toEqual([])
   expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh --piper /home/u/.local/bin/piper --model /home/u/.local/share/piper-voices/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- Only block.', STOP_RUN])
+  await control.unmount()
+})
+
+test('a speech that ends before the stop script returns shows no failure toast', async ($, on) => {
+  const { toasts } = playingBottoms(on, undefined, 30)
+  await reply($, 't1', 'b1', 'Only block.')
+  const control = await $.ui.mount(row('b1', 'Only block.'))
+
+  await control.press({ key: 'speak' })
+  await control.press({ key: 'speak' })
+  await speechEnd(60)
+
+  expect(toasts).toEqual([])
+  expect(await buttonText(control)).toBe(SPEAKER)
   await control.unmount()
 })
 
