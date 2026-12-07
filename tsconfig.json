@@ -1,0 +1,7 @@
+{
+  "extends": "./.claude-plugin/types/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [".claude-plugin/types", "hooks", "src", "tests", "types"]
+}
