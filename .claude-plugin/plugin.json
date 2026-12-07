@@ -43,7 +43,13 @@
       "type": "string",
       "title": "Control glyph",
       "description": "Glyph before the word Speak on the speaker control",
-      "default": "\ud83d\udd0a"
+      "default": "\udb81\udd7e"
+    },
+    "stopGlyph": {
+      "type": "string",
+      "title": "Stop glyph",
+      "description": "Label glyph of the speaker control while speech plays",
+      "default": "\udb81\udcdb"
     }
   }
 }

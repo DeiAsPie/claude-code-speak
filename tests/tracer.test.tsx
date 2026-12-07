@@ -20,6 +20,6 @@ test('a finished reply shows the speaker control under its last block only', asy
   await first.unmount()
 
   const last = await $.ui.mount(row('b2', 'Last block.'))
-  expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toContain('\u{1F50A} Speak')
+  expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{F057E} Speak')
   await last.unmount()
 })

@@ -1,9 +1,12 @@
-/** The glyph of the speaker control while its speech plays. */
-export const STOP_GLYPH = '\u{23F9}'
+/** The glyph of the speaker control when the glyph setting is empty. */
+const DEFAULT_GLYPH = '\u{1F50A}'
 
-/** The label of the speaker control: a glyph and a word. */
-export function controlLabel(glyph: string, isSpeaking: boolean): string {
-  return isSpeaking ? `${STOP_GLYPH} Stop` : `${glyph} Speak`
+/** The glyph of the speaker control while its speech plays, when the stop glyph setting is empty. */
+const DEFAULT_STOP_GLYPH = '\u{23F9}'
+
+/** The label of the speaker control: a glyph and a word. An empty setting takes its default glyph. */
+export function controlLabel(glyph: string, stopGlyph: string, isSpeaking: boolean): string {
+  return isSpeaking ? `${stopGlyph || DEFAULT_STOP_GLYPH} Stop` : `${glyph || DEFAULT_GLYPH} Speak`
 }
 
 /** The dim hint that names the keyboard path to speech. */
