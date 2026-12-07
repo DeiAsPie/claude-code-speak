@@ -64,6 +64,31 @@ test('speech_4_a_non_zero_exit_shows_the_code_in_a_toast_and_the_control_stays_i
   await last.unmount()
 })
 
+test('speech_4_a_wrapper_exit_with_code_143_is_a_stop_and_shows_no_toast_and_the_control_stays_idle', async ($, on) => {
+  const seen = bottoms(on, { spawnCode: 143 })
+  await finishedReply($)
+
+  const last = await $.ui.mount(row('b2', 'Last block.'))
+  await last.press({ key: 'speak' })
+  await speechEnd()
+
+  expect(seen.toasts).toEqual([])
+  expect((await last.find({ type: 'Button', key: 'speak' }))?.text).toBe('\u{F057E} Speak')
+  await last.unmount()
+})
+
+test('speech_4_a_wrapper_exit_with_code_2_shows_the_code_in_a_toast', async ($, on) => {
+  const seen = bottoms(on, { spawnCode: 2 })
+  await finishedReply($)
+
+  const last = await $.ui.mount(row('b2', 'Last block.'))
+  await last.press({ key: 'speak' })
+  await speechEnd()
+
+  expect(seen.toasts.some(toast => toast.includes('exited with code 2'))).toBe(true)
+  await last.unmount()
+})
+
 test('a speech that ends with exit code 0 shows no toast', async ($, on) => {
   const seen = bottoms(on)
   await finishedReply($)

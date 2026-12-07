@@ -54,8 +54,9 @@ export async function startSpeech($: EngineInterface, reply: { id: string; text:
       let step = await child.next()
       while (!step.done) step = await child.next()
       const { code } = step.value
-      // A speech that nobody stopped and that ends with a non-zero code failed.
-      if (code !== null && code !== 0 && (await read($, speaking)) === reply.id) throw new Error(`the wrapper script exited with code ${code}`)
+      // Code 143 is the TERM trap of the wrapper: a stop, not a failure.
+      // A speech that nobody stopped and that ends with another non-zero code failed.
+      if (code !== null && code !== 0 && code !== 143 && (await read($, speaking)) === reply.id) throw new Error(`the wrapper script exited with code ${code}`)
     } catch (error) {
       $.ui.toast(`Speak: the speech did not start. ${reasonOf(error)}`)
     } finally {
