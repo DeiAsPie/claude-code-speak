@@ -17,11 +17,13 @@ const buttonText = async (control: { find: (query: { type: 'Button'; key: 'speak
  * until the stop script runs, as the real one does until speak-stop ends its chain.
  * calls records each process the mod starts, in order.
  * The stop script returns stopLagMs after the speech process ended.
+ * With firstSpawnFails, the first speech process ends with an error instead of an exit code.
  */
-function playingBottoms(on: On, endDelayMs?: number, stopLagMs = 0): { calls: string[]; toasts: string[] } {
+function playingBottoms(on: On, endDelayMs?: number, stopLagMs = 0, firstSpawnFails = false): { calls: string[]; toasts: string[] } {
   const calls: string[] = []
   const toasts: string[] = []
   let release: (() => void)[] = []
+  let spawned = 0
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
@@ -51,7 +53,10 @@ function playingBottoms(on: On, endDelayMs?: number, stopLagMs = 0): { calls: st
   })
   on('process.spawn', async function* (_, e) {
     calls.push(`spawn ${fromModRoot(e.argv).join(' ')} <- ${e.input ?? ''}`)
+    spawned += 1
+    const isFirst = spawned === 1
     await new Promise<void>(done => release.push(done))
+    if (firstSpawnFails && isFirst) return { deny: 'pw-play: no audio device' }
     return { value: { code: 143, signal: null } }
   })
   return { calls, toasts }
@@ -187,4 +192,25 @@ test('speech_14_the_end_of_an_older_speech_of_the_same_reply_keeps_the_stop_glyp
   await speechEnd(120)
   expect(await buttonText(control)).toBe(SPEAKER)
   await control.unmount()
+})
+
+test('speech_14_the_failed_end_of_an_older_speech_shows_no_toast_after_a_newer_speech_started', async ($, on) => {
+  // The old speech process fails 50 ms after the stop, so its failure comes after the newer speech has started.
+  const { toasts } = playingBottoms(on, 50, 0, true)
+  await reply($, 't1', 'b1', 'Old reply.')
+  await reply($, 't2', 'b2', 'New reply.')
+  const old = await $.ui.mount(row('b1', 'Old reply.'))
+  const next = await $.ui.mount(row('b2', 'New reply.'))
+
+  await old.press({ key: 'speak' })
+  await next.press({ key: 'speak' })
+  await speechEnd(120)
+
+  expect(toasts).toEqual([])
+  expect(await buttonText(next)).toBe(STOP)
+
+  await next.press({ key: 'speak' })
+  await speechEnd(120)
+  await old.unmount()
+  await next.unmount()
 })
