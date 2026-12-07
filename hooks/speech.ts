@@ -1,11 +1,11 @@
-import { atom, read, update } from "claude-code";
 import type { EngineInterface, PluginOptions } from "claude-code";
+import { atom, read, update } from "claude-code";
 
 import { prepareSpeech } from "../src/prepare";
-import { PLAYER } from "../src/voices";
 import type { SpeechPlan } from "../src/voices";
-import { speechPlan } from "./voices";
+import { PLAYER } from "../src/voices";
 import type { Speaking } from "../types";
+import { speechPlan } from "./voices";
 
 // The state library reads each atom from a const of the file that uses it.
 const speaking = atom(

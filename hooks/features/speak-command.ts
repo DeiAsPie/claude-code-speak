@@ -1,11 +1,11 @@
-import { atom, read } from "claude-code";
 import type {
   CommandRunResult,
   EngineInterface,
   On,
   PluginOptions,
 } from "claude-code";
-
+import { atom, read } from "claude-code";
+import type { SpeakCommand } from "../../src/speak-args";
 import {
   AUTO_SPEAK_OFF_TEXT,
   AUTO_SPEAK_ON_TEXT,
@@ -14,11 +14,10 @@ import {
   statusText,
   USAGE_TEXT,
 } from "../../src/speak-args";
-import type { SpeakCommand } from "../../src/speak-args";
+import type { Reply } from "../../types";
 import { getAutoSpeak, setAutoSpeak } from "../auto-speak";
 import { readLastReply } from "../saved-reply";
 import { startSpeech, stopSpeech } from "../speech";
-import type { Reply } from "../../types";
 
 // The state library reads each atom from a const of the file that uses it.
 const replies = atom(

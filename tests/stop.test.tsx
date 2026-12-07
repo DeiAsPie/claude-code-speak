@@ -1,5 +1,5 @@
-import { expect, test } from "claude-code/testing";
 import type { TestBody } from "claude-code/testing";
+import { expect, test } from "claude-code/testing";
 
 import {
   fromModRoot,

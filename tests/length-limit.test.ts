@@ -1,5 +1,5 @@
-import { expect, test } from "claude-code/testing";
 import type { Engine, TestBody } from "claude-code/testing";
+import { expect, test } from "claude-code/testing";
 
 import { append, bottoms, completeTurn, row, startTurn, text } from "./support";
 

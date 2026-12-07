@@ -1,5 +1,5 @@
-import { atom, read, update } from "claude-code";
 import type { On, PluginOptions } from "claude-code";
+import { atom, read, update } from "claude-code";
 
 import { finishReply, keepRecent, textBlocks } from "../../src/replies";
 import type { Block, Reply } from "../../types";

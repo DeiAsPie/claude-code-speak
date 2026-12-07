@@ -1,10 +1,10 @@
-import { atom, read } from "claude-code";
 import type { On, PluginOptions } from "claude-code";
+import { atom, read } from "claude-code";
 
 import { controlLabel, hintFor } from "../../src/control";
 import { replyForRow } from "../../src/replies";
-import { toggleSpeech } from "../speech";
 import type { Reply, Speaking } from "../../types";
+import { toggleSpeech } from "../speech";
 
 // The state library reads each atom from a const of the file that uses it.
 const replies = atom(

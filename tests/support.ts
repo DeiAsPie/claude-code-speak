@@ -147,6 +147,7 @@ export function bottoms(on: On, world: World = {}): Seen {
     seen.toasts.push(String((e as { text?: unknown }).text));
     return { value: undefined };
   });
+  // biome-ignore lint/correctness/useYield: the process.spawn hook must be a generator that returns the result and yields nothing.
   on("process.spawn", async function* (_, e) {
     seen.spawns.push({ argv: fromModRoot(e.argv), input: e.input });
     if (world.spawnError !== undefined) return { deny: world.spawnError };
@@ -244,6 +245,7 @@ export function machine(
       seen.disk.set(String(argv[3]), e.init?.stdin ?? "");
     return { value: RUN_OK };
   });
+  // biome-ignore lint/correctness/useYield: the process.spawn hook must be a generator that returns the result and yields nothing.
   on("process.spawn", async function* (_, e) {
     seen.spoken.push(e.input ?? "");
     seen.argvs.push(fromModRoot(e.argv));

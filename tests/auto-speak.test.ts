@@ -5,9 +5,9 @@ import {
   machine,
   reply,
   SAVE_SCRIPT,
+  STATE_DIR,
   speak,
   speechEnd,
-  STATE_DIR,
 } from "./support";
 
 const AUTO_SPEAK_FILE = `${STATE_DIR}/auto-speak`;
