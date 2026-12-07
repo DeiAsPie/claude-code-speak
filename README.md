@@ -132,6 +132,8 @@ A marketplace install puts the plugin folder at `~/.claude/plugins/cache/claude-
 
 Each speech runs as one small shell script, `scripts/speak-wrapper.sh`.
 It runs one Piper process into one `pw-play` process.
+The script reads named arguments, in any order: `--piper`, `--model`, `--sample-rate`, `--length-scale` and `--player`.
+The text comes on standard input. A missing or unknown argument makes the script exit with code 2 and print one usage line.
 The script writes its process id to this file:
 
 ```text
