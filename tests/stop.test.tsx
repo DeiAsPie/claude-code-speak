@@ -59,7 +59,7 @@ test('a second press stops the speech; the label shows a stop glyph while speech
 
   await control.press({ key: 'speak' })
   expect(await buttonText(control)).toBe(SPEAKER)
-  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Only block.', STOP_RUN])
+  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh --piper /home/u/.local/bin/piper --model /home/u/.local/share/piper-voices/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- Only block.', STOP_RUN])
   await control.unmount()
 })
 
@@ -75,9 +75,9 @@ test('a new speech stops the old one first (one speaker at a time)', async ($, o
 
   expect(calls).toEqual([
     STOP_RUN,
-    'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Old reply.',
+    'spawn bash /mod/scripts/speak-wrapper.sh --piper /home/u/.local/bin/piper --model /home/u/.local/share/piper-voices/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- Old reply.',
     STOP_RUN,
-    'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- New reply.',
+    'spawn bash /mod/scripts/speak-wrapper.sh --piper /home/u/.local/bin/piper --model /home/u/.local/share/piper-voices/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- New reply.',
   ])
   expect(await buttonText(old)).toBe(SPEAKER)
   expect(await buttonText(next)).toBe(STOP)
@@ -95,7 +95,7 @@ test('/speak last speaks the kept reply under its own id: its control shows the 
 
   await control.press({ key: 'speak' })
   expect(await buttonText(control)).toBe(SPEAKER)
-  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh /home/u/.local/bin/piper /home/u/.local/share/piper-voices/en_US-mike-medium.onnx 22050 1 <- Only block.', STOP_RUN])
+  expect(calls).toEqual([STOP_RUN, 'spawn bash /mod/scripts/speak-wrapper.sh --piper /home/u/.local/bin/piper --model /home/u/.local/share/piper-voices/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- Only block.', STOP_RUN])
   await control.unmount()
 })
 

@@ -1,7 +1,7 @@
 import type { EngineInterface, PluginOptions } from 'claude-code'
 
 import { chooseVoice, parseSampleRate, parseSpeed, piperMessage, piperPath, PLAYER, PLAYER_MESSAGE, voiceDir, voiceMessage, voiceNames } from '../src/voices'
-import type { SpeechPlan } from '../src/wrapper'
+import type { SpeechPlan } from '../src/voices'
 
 /** The speech plan, or the message that tells why no speech can start. */
 export type Planned = { ok: true; plan: SpeechPlan } | { ok: false; message: string }

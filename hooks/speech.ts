@@ -2,7 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, PluginOptions } from 'claude-code'
 
 import { prepareSpeech } from '../src/prepare'
-import { speechRequest } from '../src/wrapper'
+import { PLAYER } from '../src/voices'
+import type { SpeechPlan } from '../src/voices'
 import { speechPlan } from './voices'
 
 // The state library reads each atom from a const of the file that uses it.
@@ -11,6 +12,14 @@ const speaking = atom({ plugin: 'speak', key: 'speaking' } as const, null as str
 /** The path of a script of the mod. */
 export function script($: EngineInterface, name: string): string {
   return `${$.plugin.root}/scripts/${name}`
+}
+
+/** The process request that speaks a text with the plan, through the wrapper script at the given path. The wrapper takes named arguments; the text goes on standard input. */
+function speechRequest(plan: SpeechPlan, text: string, wrapper: string) {
+  return {
+    argv: ['bash', wrapper, '--piper', plan.piper, '--model', plan.model, '--sample-rate', String(plan.sampleRate), '--length-scale', String(plan.speed), '--player', PLAYER],
+    input: text,
+  }
 }
 
 /** Stop the speech that plays now, with its whole process chain. It also stops a speech of the old speak-reply script. */

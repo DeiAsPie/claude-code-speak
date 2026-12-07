@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { append, bottoms, completeTurn, row, startTurn, text, voiceSettings } from './support'
+import { append, bottoms, completeTurn, row, startTurn, text, valueAfter, voiceSettings } from './support'
 
 /** A finished reply, then one press on its speaker control. */
 async function pressAfterReply($: Engine): Promise<void> {
@@ -67,16 +67,16 @@ test('the speed setting is the Piper length scale, 1.0 by default', async ($, on
   await pressAfterReply($)
 
   const argv = seen.spawns[0]?.argv ?? []
-  // The wrapper gives its last argument to Piper as --length-scale; tests/wrapper.check.sh checks that with a fake Piper.
+  // The wrapper gives the length-scale argument to Piper; tests/wrapper.check.sh checks that with a fake Piper.
   expect(argv[1]).toBe('/mod/scripts/speak-wrapper.sh')
-  expect(argv.at(-1)).toBe('1')
+  expect(valueAfter(argv, '--length-scale')).toBe('1')
 })
 
 test('a speed setting of 0.8 goes to Piper as the length scale', { options: { speed: 0.8 } }, async ($, on) => {
   const seen = bottoms(on)
   await pressAfterReply($)
 
-  expect(seen.spawns[0]?.argv.at(-1)).toBe('0.8')
+  expect(valueAfter(seen.spawns[0]?.argv ?? [], '--length-scale')).toBe('0.8')
 })
 
 test('a named voice that is in the voice folder speaks with that voice', { options: { voice: 'en_US-mike-medium' } }, async ($, on) => {
@@ -88,6 +88,14 @@ test('a named voice that is in the voice folder speaks with that voice', { optio
 
   expect(chain(seen.spawns[0]?.argv)).toContain('/home/u/.local/share/piper-voices/en_US-mike-medium.onnx')
   expect(seen.spawns[0]?.argv).toContain('22050')
+})
+
+test('speech_8_the_player_of_the_presence_check_is_the_player_argument_of_the_request', async ($, on) => {
+  const seen = bottoms(on)
+  await pressAfterReply($)
+
+  expect(seen.runs).toContainEqual(['sh', '-c', 'command -v pw-play'])
+  expect(valueAfter(seen.spawns[0]?.argv ?? [], '--player')).toBe('pw-play')
 })
 
 test('the glyph setting is the glyph before the word Speak on the speaker control', { options: { glyph: 'S' } }, async ($, on) => {
