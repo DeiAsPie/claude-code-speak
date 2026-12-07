@@ -195,15 +195,19 @@ To undo, copy the backup back to `~/.claude/settings.json`.
 
 ## Tests
 
-Go to the mod folder first, then run the checks:
+Go to the mod folder first, then run the check command:
 
 ```sh
 cd ~/src/claude-code-speak
-claude plugin validate .
-claude plugin test .
-bash tests/wrapper.check.sh
-bash tests/save-reply.check.sh
+bash tests/check.sh
 ```
+
+`tests/check.sh` is THE check command. It runs these checks in order, and it stops at the first failed check with a non-zero exit code:
+
+1. `claude plugin validate .`
+2. `claude plugin test .`
+3. `bash tests/wrapper.check.sh`
+4. `bash tests/save-reply.check.sh`
 
 `tests/wrapper.check.sh` runs the speech script with a fake Piper and a fake player, and stops it with the stop script of the mod, `scripts/speak-stop.sh`.
 The checks need no script in `~/.local/bin`.
