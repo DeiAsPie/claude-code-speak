@@ -83,8 +83,8 @@ start "First reply."
 w1=$started
 log "wrapper pid $w1, pid file holds $(cat "$pid_file")"
 log "chain of the wrapper:"; chain_of "$w1"
-[ "$(stat --format=%a "$XDG_RUNTIME_DIR/speak-reply")" = 700 ] && pass "pid directory mode 700" || fail "pid directory mode $(stat --format=%a "$XDG_RUNTIME_DIR/speak-reply")"
-[ "$(stat --format=%a "$pid_file")" = 600 ] && pass "pid file mode 600" || fail "pid file mode $(stat --format=%a "$pid_file")"
+[ "$(stat --format=%a "$XDG_RUNTIME_DIR/speak-reply")" = 700 ] && pass "SPEECH-17: pid directory mode 700" || fail "SPEECH-17: pid directory mode $(stat --format=%a "$XDG_RUNTIME_DIR/speak-reply")"
+[ "$(stat --format=%a "$pid_file")" = 600 ] && pass "SPEECH-17: pid file mode 600" || fail "SPEECH-17: pid file mode $(stat --format=%a "$pid_file")"
 sleep 0.2
 [ "$(cat "$work/piper.text")" = "First reply." ] && pass "fake Piper got the text" || fail "fake Piper got: $(cat "$work/piper.text")"
 grep --quiet -- "--model $HOME/.local/share/piper-voices/fake.onnx .*--length-scale 0.8 --output-raw" "$work/piper.args" && pass "fake Piper got: $(head --lines=1 "$work/piper.args")" || fail "Piper args: $(cat "$work/piper.args")"
@@ -135,36 +135,76 @@ log "== 6. A stop with no speech is safe"
 bash "$mod/scripts/speak-stop.sh" || fail "mod stop script exit $? with no pid file"
 pass "mod stop script exit 0 with no pid file"
 
-log "== 7. The mod stop script removes a pid file that holds no process id, and exits 1"
-printf 'abc\n' > "$pid_file"
-code=0
-bash "$mod/scripts/speak-stop.sh" 2>/dev/null || code=$?
-[ "$code" = 1 ] || fail "mod stop script exit $code with the pid file abc"
-[ ! -e "$pid_file" ] || fail "the pid file abc is still there"
-pass "pid file abc removed, exit 1"
+log "== 7. SPEECH-16: the mod stop script removes a pid file that holds no process id, prints one line and exits 1"
+for value in '' '-1' '12a' 'abc'; do
+  printf '%s\n' "$value" > "$pid_file"
+  code=0
+  bash "$mod/scripts/speak-stop.sh" 2> "$work/stop.err" > /dev/null || code=$?
+  [ "$code" = 1 ] || fail "SPEECH-16: the pid file '$value' gives exit $code, not 1"
+  [ "$(wc --lines < "$work/stop.err")" = 1 ] || fail "SPEECH-16: the pid file '$value' gives other than one line on standard error"
+  [ ! -e "$pid_file" ] || fail "SPEECH-16: the pid file '$value' is still there"
+  pass "SPEECH-16: the pid file '$value' is removed, one line on standard error, exit 1"
+done
 
-log "== 8. The mod stop script kills no process that is not a speech script"
+log "== 8. SPEECH-13: the mod stop script kills no process that is not a speech script"
 sleep 30 &
 other=$!
 own_pids="$own_pids $other"
 printf '%s\n' "$other" > "$pid_file"
-bash "$mod/scripts/speak-stop.sh" || fail "mod stop script exit $? with a stale pid file"
-kill -0 "$other" 2>/dev/null || fail "the stop script killed the process $other, which is not a speech script"
-[ ! -e "$pid_file" ] || fail "the stale pid file is still there"
+bash "$mod/scripts/speak-stop.sh" || fail "SPEECH-13: the stop script exit $? with a stale pid file"
+kill -0 "$other" 2>/dev/null || fail "SPEECH-13: the stop script killed the process $other, which is not a speech script"
+[ ! -e "$pid_file" ] || fail "SPEECH-13: the stale pid file is still there"
 kill "$other"
 wait "$other" 2>/dev/null || true
-pass "process $other not killed, stale pid file removed"
+pass "SPEECH-13: process $other not killed, stale pid file removed, exit 0"
 
-log "== 9. Legacy case: the mod stop script stops a speech of the old speak-reply script"
-# A harmless process of this check with speak-reply in its command line; the ": " keeps bash from an exec of sleep.
+log "== 9. SPEECH-15: the mod stop script stops a real wrapper"
+start "Matched reply."
+real=$started
+bash "$mod/scripts/speak-stop.sh"
+wait "$real" 2>/dev/null || true
+kill -0 "$real" 2>/dev/null && fail "SPEECH-15: the real wrapper $real still runs"
+[ ! -e "$pid_file" ] || fail "SPEECH-15: the pid file is still there after the real wrapper stopped"
+pass "SPEECH-15: a real wrapper is stopped"
+
+log "== 9b. SPEECH-15: a process that holds speak-wrapper.sh in a later argument is not stopped"
+bash -c 'sleep 30; :' editor "$mod/scripts/speak-wrapper.sh" &
+editor_like=$!
+own_pids="$own_pids $editor_like"
+printf '%s\n' "$editor_like" > "$pid_file"
+code=0
+bash "$mod/scripts/speak-stop.sh" || code=$?
+[ "$code" = 0 ] || fail "SPEECH-15: the stop script exit $code with an editor-like process"
+kill -0 "$editor_like" 2>/dev/null || fail "SPEECH-15: the editor-like process $editor_like was stopped"
+[ ! -e "$pid_file" ] || fail "SPEECH-15: the pid file of the editor-like process is still there"
+pkill --parent "$editor_like" || true
+kill "$editor_like" 2>/dev/null || true
+pass "SPEECH-15: an editor-like process with speak-wrapper.sh as a later argument is not stopped, pid file removed, exit 0"
+
+log "== 9c. SPEECH-15: a command line that holds speak-reply only is not stopped"
 bash -c 'sleep 30; :' speak-reply &
-old_script=$!
-own_pids="$own_pids $old_script"
-printf '%s\n' "$old_script" > "$pid_file"
-bash "$mod/scripts/speak-stop.sh" || fail "mod stop script exit $? with an old speak-reply pid"
-wait "$old_script" 2>/dev/null || true
-kill -0 "$old_script" 2>/dev/null && fail "the old speak-reply process $old_script still runs"
-[ ! -e "$pid_file" ] || fail "the pid file of the old speak-reply process is still there"
-pass "old speak-reply process $old_script stopped, pid file removed"
+old_name=$!
+own_pids="$own_pids $old_name"
+printf '%s\n' "$old_name" > "$pid_file"
+code=0
+bash "$mod/scripts/speak-stop.sh" || code=$?
+[ "$code" = 0 ] || fail "SPEECH-15: the stop script exit $code with a speak-reply process"
+kill -0 "$old_name" 2>/dev/null || fail "SPEECH-15: the speak-reply process $old_name was stopped"
+[ ! -e "$pid_file" ] || fail "SPEECH-15: the pid file of the speak-reply process is still there"
+pkill --parent "$old_name" || true
+kill "$old_name" 2>/dev/null || true
+pass "SPEECH-15: a speak-reply process is not stopped, pid file removed, exit 0"
+
+log "== 10. SPEECH-7: both scripts agree on the pid file under another XDG_RUNTIME_DIR"
+export XDG_RUNTIME_DIR="$work/run-other"
+pid_file="$XDG_RUNTIME_DIR/speak-reply/pid"
+start "Other folder reply."
+other_run=$started
+[ "$(cat "$pid_file")" = "$other_run" ] && pass "SPEECH-7: the wrapper writes its pid under the changed XDG_RUNTIME_DIR" || fail "SPEECH-7: the pid file under the changed XDG_RUNTIME_DIR holds $(cat "$pid_file")"
+bash "$mod/scripts/speak-stop.sh" || fail "SPEECH-7: the stop script exit $? with the changed XDG_RUNTIME_DIR"
+wait "$other_run" 2>/dev/null || true
+kill -0 "$other_run" 2>/dev/null && fail "SPEECH-7: the stop script did not end the wrapper under the changed XDG_RUNTIME_DIR"
+[ ! -e "$pid_file" ] || fail "SPEECH-7: the pid file under the changed XDG_RUNTIME_DIR is still there"
+pass "SPEECH-7: the stop script ends the wrapper under the changed XDG_RUNTIME_DIR and removes its pid file"
 
 log "ALL CHECKS PASSED"

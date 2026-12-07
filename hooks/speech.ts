@@ -22,7 +22,7 @@ function speechRequest(plan: SpeechPlan, text: string, wrapper: string) {
   }
 }
 
-/** Stop the speech that plays now, with its whole process chain. It also stops a speech of the old speak-reply script. */
+/** Stop the speech that plays now, with its whole process chain. */
 export async function stopSpeech($: EngineInterface): Promise<void> {
   await $.process.run(['bash', script($, 'speak-stop.sh')])
   await update($, speaking, () => null)
