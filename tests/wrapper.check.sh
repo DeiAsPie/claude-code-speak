@@ -16,6 +16,14 @@ log() { printf '%s\n' "$*"; }
 fail() { log "FAIL: $*"; exit 1; }
 pass() { log "pass: $*"; }
 
+# Fail unless the path has the mode. The label names the path in the log.
+expect_mode() {
+  local path="$1" mode="$2" label="$3" now
+  now="$(stat --format=%a "$path")"
+  [ "$now" = "$mode" ] || fail "$label: mode $now, not $mode"
+  pass "$label: mode $mode"
+}
+
 # A fake home: a fake Piper that records its text and plays forever, one fake voice.
 export HOME="$work/home"
 export XDG_RUNTIME_DIR="$work/run"
@@ -128,8 +136,15 @@ start "First reply."
 w1=$started
 log "wrapper pid $w1, pid file holds $(cat "$pid_file")"
 log "chain of the wrapper:"; chain_of "$w1"
-[ "$(stat --format=%a "$XDG_RUNTIME_DIR/speak-reply")" = 700 ] && pass "SPEECH-17: pid directory mode 700" || fail "SPEECH-17: pid directory mode $(stat --format=%a "$XDG_RUNTIME_DIR/speak-reply")"
-[ "$(stat --format=%a "$pid_file")" = 600 ] && pass "SPEECH-17: pid file mode 600" || fail "SPEECH-17: pid file mode $(stat --format=%a "$pid_file")"
+expect_mode "$XDG_RUNTIME_DIR/speak-reply" 700 "SPEECH-17: pid directory"
+expect_mode "$pid_file" 600 "SPEECH-17: pid file"
+mkdir "$work/modes"
+: > "$work/modes/pid"
+chmod 755 "$work/modes"
+chmod 644 "$work/modes/pid"
+if (expect_mode "$work/modes" 700 "SPEECH-17: scratch directory") > /dev/null; then fail "SPEECH-17: the mode check passed a directory of mode 755"; fi
+if (expect_mode "$work/modes/pid" 600 "SPEECH-17: scratch file") > /dev/null; then fail "SPEECH-17: the mode check passed a file of mode 644"; fi
+pass "SPEECH-17: the mode check fails a directory of mode 755 and a file of mode 644"
 sleep 0.2
 [ "$(cat "$work/piper.text")" = "First reply." ] && pass "fake Piper got the text" || fail "fake Piper got: $(cat "$work/piper.text")"
 grep --quiet -- "--model $HOME/.local/share/piper-voices/fake.onnx .*--length-scale 0.8 --output-raw" "$work/piper.args" && pass "fake Piper got: $(head --lines=1 "$work/piper.args")" || fail "Piper args: $(cat "$work/piper.args")"
