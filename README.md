@@ -204,6 +204,8 @@ cd ~/src/claude-code-speak
 bash tests/check.sh
 ```
 
+With mise, `mise run check` runs the same command.
+
 `tests/check.sh` is the check command. It runs these checks in order, and it stops at the first failed check with a non-zero exit code:
 
 1. `claude plugin validate .`
@@ -214,6 +216,12 @@ bash tests/check.sh
 `tests/wrapper.check.sh` runs the wrapper script with a fake Piper and a fake player, and stops it with the stop script of the mod, `scripts/speak-stop.sh`.
 It also checks the pid rule: a stop ends only the wrapper script, and a pid file that holds no process id is removed with exit code 1.
 The checks need no script in `~/.local/bin`.
+
+## Security
+
+The mod runs with your permissions. It is not sandboxed. It runs shell scripts and programs, such as Piper and `pw-play`, under your user account. The scripts can read and change the files that your user account can change. Read the code before you install the mod.
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
