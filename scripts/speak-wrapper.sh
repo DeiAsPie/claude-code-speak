@@ -46,7 +46,8 @@ finish() {
 trap finish EXIT
 text_file="$(mktemp)"
 # A stop that reaches only the wrapper also ends Piper and the player.
-trap 'pkill --parent $$ || true; exit 143' TERM INT HUP
+# The handler runs finish itself: a stop that lands while the EXIT trap starts makes this exit skip that trap.
+trap 'trap "" TERM INT HUP; pkill --parent $$ || true; finish; exit 143' TERM INT HUP
 
 mkdir --parents "$speak_run_dir"
 chmod 700 "$speak_run_dir"
