@@ -3,12 +3,13 @@
 # Named arguments, in any order: --piper PROGRAM --model FILE --sample-rate RATE --length-scale SCALE --player PROGRAM.
 # The mod gives them from the settings, the voice folder and the player name.
 #
-# The pid file contract, shared with scripts/speak-stop.sh:
-# the wrapper writes its pid to ${XDG_RUNTIME_DIR:-/tmp}/speak-reply/pid (directory 0700, file 0600).
+# The wrapper writes its pid to the pid file that scripts/speak-pid-rule.sh names.
 # speak-stop.sh sends SIGTERM to the children of that pid, then to the wrapper, then removes the file.
 # Piper and the player must be direct children of the wrapper, so that pkill --parent reaches them.
 set -euo pipefail
 umask 077
+# shellcheck source-path=SCRIPTDIR source=speak-pid-rule.sh
+. "$(dirname "${BASH_SOURCE[0]}")/speak-pid-rule.sh"
 
 usage() {
   printf 'Usage: speak-wrapper.sh --piper PROGRAM --model FILE --sample-rate RATE --length-scale SCALE --player PROGRAM < text\n' >&2
@@ -34,26 +35,23 @@ while [ "$#" -gt 0 ]; do
 done
 [ -n "$piper" ] && [ -n "$model" ] && [ -n "$rate" ] && [ -n "$speed" ] && [ -n "$player" ] || usage
 
-run_dir="${XDG_RUNTIME_DIR:-/tmp}/speak-reply"
-pid_file="$run_dir/pid"
-
 text_file=""
 
 # At exit, remove the pid file only if it still holds this pid: a newer speech may own it now.
 # The trap is set before mktemp, so a stop between them leaves no text file.
 finish() {
   if [ -n "$text_file" ]; then rm --force "$text_file"; fi
-  if [ "$(cat "$pid_file" 2>/dev/null || true)" = "$$" ]; then rm --force "$pid_file"; fi
+  if [ "$(cat "$speak_pid_file" 2>/dev/null || true)" = "$$" ]; then rm --force "$speak_pid_file"; fi
 }
 trap finish EXIT
 text_file="$(mktemp)"
 # A stop that reaches only the wrapper also ends Piper and the player.
 trap 'pkill --parent $$ || true; exit 143' TERM INT HUP
 
-mkdir --parents "$run_dir"
-chmod 700 "$run_dir"
-printf '%s\n' "$$" > "$pid_file.$$"
-mv --force "$pid_file.$$" "$pid_file"
+mkdir --parents "$speak_run_dir"
+chmod 700 "$speak_run_dir"
+printf '%s\n' "$$" > "$speak_pid_file.$$"
+mv --force "$speak_pid_file.$$" "$speak_pid_file"
 
 cat > "$text_file"
 
