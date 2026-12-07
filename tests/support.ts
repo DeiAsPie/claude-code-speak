@@ -23,6 +23,8 @@ export type World = {
   hasPiper?: boolean
   /** Is the player installed? */
   hasPlayer?: boolean
+  /** The reason a speech process cannot start: the spawn is refused with it, so its first pull fails with the reason. */
+  spawnError?: string
 }
 
 /** The home folder in the tests. */
@@ -105,6 +107,7 @@ export function bottoms(on: On, world: World = {}): Seen {
   })
   on('process.spawn', async function* (_, e) {
     seen.spawns.push({ argv: fromModRoot(e.argv), input: e.input })
+    if (world.spawnError !== undefined) return { deny: world.spawnError }
     return { value: { code: 0, signal: null } }
   })
   return seen
@@ -185,8 +188,13 @@ export async function speak($: Engine, args: string): Promise<string | undefined
 // The test runner has timers; the mod types hold no timer type.
 declare function setTimeout(done: () => void, ms: number): unknown
 
+/** Run a function after ms milliseconds. */
+export const later = (ms: number, done: () => void): void => {
+  setTimeout(done, ms)
+}
+
 /** Let the speech loop, which runs after the command returns, reach its end. */
-export const speechEnd = () => new Promise<void>(done => setTimeout(done, 20))
+export const speechEnd = (ms = 20) => new Promise<void>(done => later(ms, done))
 
 /** One full turn of the main loop with one reply. */
 export async function reply($: Engine, turnId: string, uuid: string, value: string): Promise<void> {
