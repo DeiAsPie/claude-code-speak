@@ -14,6 +14,8 @@ run() {
   fi
 }
 
+run bun run lint
+run bun run typecheck
 run claude plugin validate .
 run claude plugin test .
 run bash tests/wrapper.check.sh

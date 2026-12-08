@@ -197,21 +197,24 @@ To undo, copy the backup back to `~/.claude/settings.json`.
 
 ## Tests
 
-Go to the mod folder first, then run the check command:
+Go to the mod folder first, install the development tools with Bun (Biome and TypeScript), then run the check command:
 
 ```sh
 cd ~/src/claude-code-speak
+bun install
 bash tests/check.sh
 ```
 
-With mise, `mise run check` runs the same command.
+With mise, `mise run check` runs the same command. `bun run check` does the same.
 
 `tests/check.sh` is the check command. It runs these checks in order, and it stops at the first failed check with a non-zero exit code:
 
-1. `claude plugin validate .`
-2. `claude plugin test .`
-3. `bash tests/wrapper.check.sh`
-4. `bash tests/save-reply.check.sh`
+1. `bun run lint`: Biome checks the lint and the format of the TypeScript and JSON files. `bun run format` formats the files.
+2. `bun run typecheck`: TypeScript checks the mod against the type files of Claude Code. The type files are in `.claude-plugin/types/`, which is git-ignored. Claude Code writes them when you load the mod from a folder in a session (`claude --plugin-dir .`). If the folder does not exist, the check prints a skip line and passes. CI has no such session, so the type check is local only.
+3. `claude plugin validate .`
+4. `claude plugin test .`
+5. `bash tests/wrapper.check.sh`
+6. `bash tests/save-reply.check.sh`
 
 `tests/wrapper.check.sh` runs the wrapper script with a fake Piper and a fake player, and stops it with the stop script of the mod, `scripts/speak-stop.sh`.
 It also checks the pid rule: a stop ends only the wrapper script, and a pid file that holds no process id is removed with exit code 1.
