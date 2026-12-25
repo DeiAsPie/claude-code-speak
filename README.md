@@ -59,12 +59,13 @@ The mod reads the sample rate from the `.onnx.json` file.
 
 ## Install the mod
 
-Add the marketplace of this repository, and then install the mod from it:
+This command adds the marketplace of this repository and installs the mod from it:
 
 ```sh
-claude plugin marketplace add DeiAsPie/claude-code-speak
-claude plugin install speak@claude-code-speak
+claude plugin install speak --marketplace DeiAsPie/claude-code-speak
 ```
+
+In a Claude Code session, type `/plugin install speak --marketplace DeiAsPie/claude-code-speak`.
 
 Then show and set the settings of the mod (see [Settings](#settings)):
 
@@ -104,7 +105,7 @@ Only one reply speaks at a time. A new speech stops the old speech first.
 
 ## Settings
 
-Change the settings in `/config`, or with `claude plugin configure speak@claude-code-speak`.
+Change the settings in `/config`, or with `claude plugin configure speak@claude-code-speak`. A changed setting stops a speech that plays.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
