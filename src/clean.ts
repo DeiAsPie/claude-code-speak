@@ -25,12 +25,22 @@ function fileName(word: string): string {
 /** The first characters of a line that starts a new block: heading, bullet, quote, numbered item or table row. */
 const BLOCK_START = /^\s*(?:#{1,6}\s|[-*+]\s|>|\d+[.)]\s|\|)/;
 
+/** The units that can follow a number in a comparison, as the text of a regular expression. */
+const AMOUNT_UNIT =
+  "e[+-]?\\d+|%|x|k|K|M|px|[KMGTP]i[Bb]|[kKMGTP]?[Bb]|[kKMGT]?bps|[kMG]?Hz|[mµun]?s|secs?|mins?|hrs?|h|d|days?|[kcm]?m|[km]?g|fps";
+
+/** A number with its unit, as the text of a regular expression. The word 2FA and the file 1.txt are none. */
+const AMOUNT = `(?:\\*\\*)?~?[$€£-]?(?:\\d+(?:[.,]\\d+)*|\\.\\d+)(?:${AMOUNT_UNIT})?(?![\\p{L}\\p{N}_>]|\\.\\p{L})`;
+
+/** A table cell that starts with "greater than". At a line start the same sign is a quote. */
+const CELL_GREATER = new RegExp(`^>(?=[ \\t]*${AMOUNT})`, "u");
+
 /** A table row becomes its cells with commas between them. Other lines stay. */
 function tableRow(line: string): string {
   if (!/^\s*\|.*\|\s*$/.test(line)) return line;
   return line
     .split("|")
-    .map((cell) => cell.trim())
+    .map((cell) => cell.trim().replace(CELL_GREATER, "greater than"))
     .filter((cell) => cell !== "")
     .join(", ");
 }
@@ -71,10 +81,6 @@ const UNITS: Record<string, string> = {
   TB: "terabyte",
 };
 
-/** A number with its unit, as the text of a regular expression. The word 2FA and the file 1.txt are none. */
-const AMOUNT =
-  "[$€-]?\\d+(?:[.,]\\d+)*(?:%|x|k|K|M|px|[kKMGT]?B|ms|s|min|h)?(?![\\p{L}\\p{N}_>]|\\.\\p{L})";
-
 // Each replacement is a function, so one String.replace call serves all rules; a function return is not read for $ patterns.
 type Rule = [
   pattern: RegExp,
@@ -110,11 +116,14 @@ const RULES: Rule[] = [
   [/[ \t]*(?<!=)={2,3}(?!=)[ \t]*/g, () => " equals "],
   // A comparison with a number. A tag, a type such as Array<string>, a quote, a shell redirect and a menu path such as Settings > Privacy are none.
   [
-    new RegExp(`(?<=[^\\s>][ \\t])<(?=[ \\t]*${AMOUNT})`, "gu"),
+    new RegExp(
+      `(?<=^[ \\t]*|[^\\s>][ \\t]|[("'*])<(?=[ \\t]*${AMOUNT})`,
+      "gmu",
+    ),
     () => "less than ",
   ],
   [
-    new RegExp(`(?<=[^\\s>][ \\t])>(?=[ \\t]*${AMOUNT})`, "gu"),
+    new RegExp(`(?<=[^\\s>][ \\t]|[(*])>(?=[ \\t]*${AMOUNT})`, "gu"),
     () => "greater than ",
   ],
   [
@@ -140,9 +149,15 @@ const RULES: Rule[] = [
     (_, count, unit, short) =>
       `${count} ${UNITS[unit ?? short]}${count === "1" ? "" : "s"}`,
   ],
-  // The number after an address or a domain is a port. Files such as .env.local end like a domain, so those need a usual port.
+  // The number after an address is a port, and two numbers are a port map.
   [
-    /(?<![\p{L}\p{N}_./-])(\d{1,3}(?:\.\d{1,3}){3}|[\p{L}\p{N}][\p{L}\p{N}.-]{0,80}\.(?:(?:com|org|net|io)(?=:\d\d)|(?:dev|app|local|internal)(?=:(?:80|443|\d{4,5})(?!\d)))):(\d+)(?![\p{L}\p{N}_]|:\d)/gu,
+    /(?<![\p{L}\p{N}_.-])(\d{1,3}(?:\.\d{1,3}){3}):(\d+)(?::(\d+))?(?![\p{L}\p{N}_])/gu,
+    (_, host, port, inner) =>
+      `${host} port ${port}${inner === undefined ? "" : ` to ${inner}`}`,
+  ],
+  // The number after a domain is a port. Files such as .env.local end like a domain, so those need a usual port, and a domain follows no single slash.
+  [
+    /(?<![\p{L}\p{N}_.-]|(?<!\/)\/)([\p{L}\p{N}][\p{L}\p{N}.-]{0,80}\.(?:(?:com|org|net|io)(?=:\d\d)|(?:dev|app|local|internal)(?=:(?:80|443|\d{4,5})(?!\d)))):(\d+)(?![\p{L}\p{N}_]|:\d)/gu,
     (_, host, port) => `${host} port ${port}`,
   ],
   // File line numbers: main.py:42:7 becomes main.py line 42 (the column is dropped).
@@ -174,7 +189,7 @@ const RULES: Rule[] = [
   [/[~^\\{}[\]<>=|*#_]|(?<!\d)\/|\/(?!\d)/g, () => " "],
   // Emoji and dingbats are removed, with the invisible marks that join and style them.
   [
-    /[\u{1F000}-\u{1FFFF}\u{231A}\u{231B}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}|\u{200D}|\u{20E3}/gu,
+    /[\u{1F000}-\u{1FFFF}\u{231A}\u{231B}\u{2328}\u{23CF}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}|\u{200D}|\u{20E3}/gu,
     () => "",
   ],
   // Runs of spaces and tabs become one space.

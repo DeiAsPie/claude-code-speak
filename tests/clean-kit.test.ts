@@ -172,6 +172,32 @@ test("the port of an address is no line number", async ($, on) => {
   );
 });
 
+test("a port in an address of any scheme, or in a port map, is no line number", async ($, on) => {
+  const reply =
+    "Use redis://127.0.0.1:6379, ws://api.example.com:443/x, localhost/127.0.0.1:8000 or 127.0.0.1:8080:80 now.";
+  expect(await spoken($, on, reply)).toBe(
+    "Use 127.0.0.1 port 6379, api.example.com port 443 x, 127.0.0.1 port 8000 or 127.0.0.1 port 8080 to 80 now.",
+  );
+});
+
+test("a comparison is spoken with each usual unit and mark", async ($, on) => {
+  const reply =
+    "Size > 1GiB, wait < 10ns, rate > 100Mbps, cost < £5, share < .5, n < 1e6, time < ~100 ms, load < **5 ms** (<2sec, >90%) and rank > **90%** here.";
+  expect(await spoken($, on, reply)).toBe(
+    "Size greater than 1GiB, wait less than 10ns, rate greater than 100Mbps, cost less than £5, share less than .5, n less than 1e6, time less than about 100 milliseconds, load less than 5 milliseconds (less than 2sec, greater than 90%) and rank greater than 90% here.",
+  );
+});
+
+test("a comparison at the start of a line or a table row is spoken, and a quote is not one", async ($, on) => {
+  const reply =
+    "| Time | Grade |\n| --- | --- |\n| < 5 ms | fast |\n| > 5 ms | slow |\n\n< 5 ms is fine.\n\n> 5 people came.";
+  const said = await spoken($, on, reply);
+  expect(said).toContain("less than 5 milliseconds, fast.");
+  expect(said).toContain("greater than 5 milliseconds, slow.");
+  expect(said).toContain("less than 5 milliseconds is fine.");
+  expect(said).not.toContain("greater than 5 people");
+});
+
 test("a line with only symbols is no piece of its own", async ($, on) => {
   const long = `This sentence is long${" and it goes on".repeat(14)}.`;
   const reply = `${long}\n\n(?)\n\n:)\n\n${long}`;
