@@ -80,7 +80,20 @@ git clone https://github.com/DeiAsPie/claude-code-speak.git ~/src/claude-code-sp
 claude --plugin-dir ~/src/claude-code-speak
 ```
 
-To update, run `claude plugin marketplace update claude-code-speak`. To uninstall, run `claude plugin uninstall speak`.
+To uninstall, run `claude plugin uninstall speak`.
+
+### Update the mod
+
+At this time, an update can fail with the message `GitHub didn't say whether this is still the same repository`. The cause is a [known bug in Claude Code](https://github.com/anthropics/claude-code/issues/117873) with repositories that use SHA-256 commit ids, as this one does. Auto-update can fail for the same reason. Until the bug is fixed, run these commands in a shell to get a new version:
+
+```sh
+git -C ~/.claude/plugins/marketplaces/claude-code-speak pull --ff-only origin main
+claude plugin update speak@claude-code-speak --scope user
+```
+
+The first command updates the copy of this repository that Claude Code keeps. The second command updates the mod from that copy. Then restart Claude Code.
+
+When the bug is fixed, use the normal steps below.
 
 The plugin has no fixed version. Each commit on `main` is a new version, and its version number is the 12-character commit SHA. To get the newest version, run `claude plugin marketplace update claude-code-speak`, then `claude plugin update speak@claude-code-speak`, then `/reload-plugins`. Auto-update is off by default for a marketplace you add yourself. To turn it on, open `/plugin`, then Marketplaces.
 
