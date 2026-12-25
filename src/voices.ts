@@ -3,13 +3,54 @@ export const voiceDir = (home: string): string =>
   `${home}/.local/share/piper-voices`;
 export const piperPath = (home: string): string => `${home}/.local/bin/piper`;
 
-/** What one speech needs: the Piper program, the voice model file, its sample rate and the Piper length scale. */
+/** What one speech needs. */
 export type SpeechPlan = {
-  piper: string;
+  /** The engine program: Piper, or the script that runs Phonon with the arguments of Piper. */
+  engine: string;
+  /** The voice for the engine: the model file of a Piper voice, or the name of a Phonon voice. */
   model: string;
   sampleRate: number;
-  speed: number;
+  /** The length of the audio: 1 is normal, below 1 is shorter, so faster. */
+  lengthScale: number;
+  /** Does the engine make one line at a time? Then the text goes to it in short pieces. */
+  isLineByLine: boolean;
+  /** The toast text when the engine itself fails (exit code ENGINE_FAILED). */
+  failure?: string;
+  /** The toast text while the engine downloads the voice. */
+  download?: string;
 };
+
+/** The voice engines, by the value of the engine setting. */
+export type Engine = "phonon" | "piper";
+
+/** The engine from the setting. Only the word piper selects Piper. */
+export const parseEngine = (value: unknown): Engine =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase() === "piper"
+    ? "piper"
+    : "phonon";
+
+/** The Phonon voice when the setting is empty: the voice that ships with the model, under the name that ptts gives it. */
+export const PHONON_VOICE = "default";
+/** The sample rate of all Phonon voices. */
+export const PHONON_SAMPLE_RATE = 24000;
+/** The exit code of scripts/phonon-engine.sh when Phonon fails. */
+export const ENGINE_FAILED = 4;
+
+/** The toast text when the Phonon program is missing. */
+export const PHONON_MESSAGE =
+  "Speak: Phonon (the program ptts) is not found. Install it, or set the engine setting to piper.";
+
+/** The toast text when Phonon fails, also after a try to download the voice. */
+export const phononFailure = (voice: string): string =>
+  `Speak: Phonon could not speak with the voice "${voice}". A new voice needs a network connection at its first use.`;
+
+/** The start of the line that scripts/phonon-engine.sh writes when it downloads a voice. */
+export const DOWNLOAD_LINE = "phonon-engine: downloading the voice";
+/** The toast text while a voice downloads. */
+export const downloadMessage = (voice: string): string =>
+  `Speak: the voice ${voice} downloads now. This happens only at its first use.`;
 
 /** The sample rate when the voice settings file does not give one. */
 export const DEFAULT_SAMPLE_RATE = 22050;
@@ -80,8 +121,13 @@ export const PLAYER = "pw-play";
 /** The toast text when the player is missing. */
 export const PLAYER_MESSAGE = `Speak: the player ${PLAYER} is not found. Install the PipeWire tools to hear a reply.`;
 
-/** The Piper length scale from the speed setting: a number above 0, else 1.0. */
-export function parseSpeed(value: unknown): number {
-  const speed = Number(value);
-  return Number.isFinite(speed) && speed > 0 ? speed : 1;
+/**
+ * The length scale of the engines from the speed setting. The speed is a factor, as in a video player: 1.2 is 20% faster.
+ * The length scale is the opposite: the length of the audio. A speed that is no number above 0 gives the normal length.
+ */
+export function lengthScale(speechSpeed: unknown): number {
+  const speed = Number(speechSpeed);
+  return Number.isFinite(speed) && speed > 0
+    ? Math.round(1000 / speed) / 1000
+    : 1;
 }

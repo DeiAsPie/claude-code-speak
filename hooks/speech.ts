@@ -2,8 +2,9 @@ import type { EngineInterface, PluginOptions } from "claude-code";
 import { atom, read, update } from "claude-code";
 
 import { prepareSpeech } from "../src/prepare";
+import { onePiecePerLine } from "../src/sentences";
 import type { SpeechPlan } from "../src/voices";
-import { PLAYER } from "../src/voices";
+import { DOWNLOAD_LINE, ENGINE_FAILED, PLAYER } from "../src/voices";
 import type { Speaking } from "../types";
 import { speechPlan } from "./voices";
 
@@ -29,18 +30,18 @@ function speechRequest(plan: SpeechPlan, text: string, wrapper: string) {
     argv: [
       "bash",
       wrapper,
-      "--piper",
-      plan.piper,
+      "--engine",
+      plan.engine,
       "--model",
       plan.model,
       "--sample-rate",
       String(plan.sampleRate),
       "--length-scale",
-      String(plan.speed),
+      String(plan.lengthScale),
       "--player",
       PLAYER,
     ],
-    input: text,
+    input: plan.isLineByLine ? onePiecePerLine(text) : text,
   };
 }
 
@@ -49,6 +50,14 @@ export async function stopSpeech($: EngineInterface): Promise<void> {
   // The state clears first: the end of the stopped speech process is then no failure.
   await update($, speaking, () => null);
   await $.process.run(["bash", script($, "speak-stop.sh")]);
+}
+
+/**
+ * Stop a speech that an earlier load of the mod started. A reload, for example after a changed setting, keeps the state
+ * but ends the loop that clears it at the end of the speech, so the control would show the stop label for ever.
+ */
+export async function stopOrphanSpeech($: EngineInterface): Promise<void> {
+  if ((await read($, speaking)) !== null) await stopSpeech($);
 }
 
 /** The reason of a failed start, as the user reads it. */
@@ -64,7 +73,7 @@ export async function startSpeech(
   const text = prepareSpeech(reply.text, Number(options.maxChars));
   if (text === "") return;
 
-  // Check the settings, the voice, Piper and the player first: a missing one shows a toast and starts no process.
+  // Check the settings, the voice, the engine and the player first: a missing one shows a toast and starts no process.
   const planned = await speechPlan($, options);
   if (!planned.ok) {
     $.ui.toast(planned.message);
@@ -87,12 +96,18 @@ export async function startSpeech(
     try {
       const child = $.process.spawn(request);
       let step = await child.next();
-      while (!step.done) step = await child.next();
+      while (!step.done) {
+        if (planned.plan.download && step.value.text.includes(DOWNLOAD_LINE))
+          $.ui.toast(planned.plan.download);
+        step = await child.next();
+      }
       const { code } = step.value;
       // Code 143 is the TERM trap of the wrapper: a stop, not a failure.
       // A speech that nobody stopped and that ends with another non-zero code failed.
       if (code !== null && code !== 0 && code !== 143)
-        failure = `Speak: the speech stopped with an error (the wrapper script exited with code ${code}).`;
+        failure =
+          (code === ENGINE_FAILED ? planned.plan.failure : undefined) ??
+          `Speak: the speech stopped with an error (the wrapper script exited with code ${code}).`;
     } catch (error) {
       failure = `Speak: the speech did not start. ${reasonOf(error)}`;
     } finally {

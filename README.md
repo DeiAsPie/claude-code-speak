@@ -1,12 +1,12 @@
 # speak
 
-A Claude Code mod that reads a reply aloud with a local Piper voice.
+A Claude Code mod that reads a reply aloud with a local voice. The voice engine is Phonon, or Piper if you choose it.
 
 Under the last block of each finished reply, the mod shows a speaker control.
 Press it to hear the whole reply. Press it again to stop.
 Nothing speaks until you ask, unless you switch auto-speak on.
 
-The reply text stays on your machine. The mod calls no model and no service.
+The reply text stays on your machine. The mod uses the network only to download a Phonon voice at its first use.
 
 ## What you need
 
@@ -14,10 +14,24 @@ The reply text stays on your machine. The mod calls no model and no service.
 - Linux with PipeWire. The mod plays audio with `pw-play`.
 - `bash` and `pkill` (procps).
 - A Nerd Font, version 3 or later, in your terminal for the default glyphs. Without one, set plain glyphs (see [Glyphs](#glyphs)).
-- Piper at `~/.local/bin/piper`.
-- One or more Piper voices in `~/.local/share/piper-voices`.
+- Phonon (the program `ptts`) on your `PATH`. Or Piper, with one or more Piper voices.
+
+## Install Phonon
+
+Phonon is the default engine. Install the `ptts` program from the Homebrew source of its maker:
+
+```sh
+brew install gradium-ai/tap/ptts
+```
+
+The model (about 65 MB) and each voice download at their first use, and a toast tells you. That first speech starts later.
+The mod uses the network only for this download, from huggingface.co. The text of a reply is never part of it. All other speech runs offline.
+The default model, Phonon 31M, has the Apache 2.0 licence.
 
 ## Install Piper
+
+Piper is the other engine. You need it only if you set the `engine` setting to `piper`.
+The mod looks for the program at `~/.local/bin/piper`, and for the voices in `~/.local/share/piper-voices`.
 
 Install the `piper-tts` package with uv. uv puts the `piper` command in `~/.local/bin`.
 
@@ -26,10 +40,10 @@ uv tool install piper-tts
 ~/.local/bin/piper --help
 ```
 
-## Install a voice
+## Install a Piper voice
 
 A voice is two files: `<voice>.onnx` and `<voice>.onnx.json`.
-Put both files in `~/.local/share/piper-voices`. The mod does not download voices.
+Put both files in `~/.local/share/piper-voices`. The mod does not download Piper voices.
 You can find voices at https://huggingface.co/rhasspy/piper-voices.
 This example gets the `en_US-lessac-medium` voice:
 
@@ -45,12 +59,13 @@ The mod reads the sample rate from the `.onnx.json` file.
 
 ## Install the mod
 
-Add the marketplace of this repository, and then install the mod from it:
+This command adds the marketplace of this repository and installs the mod from it:
 
 ```sh
-claude plugin marketplace add DeiAsPie/claude-code-speak
-claude plugin install speak@claude-code-speak
+claude plugin install speak --marketplace DeiAsPie/claude-code-speak
 ```
+
+In a Claude Code session, type `/plugin install speak --marketplace DeiAsPie/claude-code-speak`.
 
 Then show and set the settings of the mod (see [Settings](#settings)):
 
@@ -90,19 +105,35 @@ Only one reply speaks at a time. A new speech stops the old speech first.
 
 ## Settings
 
-Change the settings in `/config`, or with `claude plugin configure speak@claude-code-speak`.
+Change the settings in `/config`, or with `claude plugin configure speak@claude-code-speak`. A changed setting stops a speech that plays.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `voice` | empty | The voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
-| `speed` | `1` | The Piper length scale. `1.0` is normal. A value below `1.0` is faster. |
+| `engine` | `phonon` | The program that makes the voice: `phonon` or `piper`. |
+| `phononVoice` | `default` | The voice when the engine is Phonon. `default` is the voice that Phonon itself uses. See [Phonon voices](#phonon-voices). |
+| `voice` | empty | The voice when the engine is Piper: the voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
+| `speechSpeed` | `1` | The speed as a factor: `1` is normal, `1.2` is 20% faster, `0.8` is 20% slower. The limits are `0.5` and `2`. Phonon goes only from about `0.8` to `1.2`. This setting replaces the older `speed` setting, where a lower value was faster. The mod ignores an old `speed` value. |
 | `maxChars` | `0` | Cut a long reply at a sentence end, and then say "The rest is on screen." `0` means no cut. |
 | `glyph` | U+F057E, `nf-md-volume_high` | The glyph before the word `Speak` on the speaker control. Empty means the plain Unicode glyph 🔊. |
 | `stopGlyph` | U+F04DB, `nf-md-stop` | The glyph before the word `Stop` on the speaker control while speech plays. Empty means the plain Unicode glyph ⏹. |
 
-If the voice, Piper or `pw-play` is missing, the mod shows a toast and does not speak.
+### Phonon voices
 
-Two more toasts show a failed speech. If the speech process cannot start, the toast says that the speech did not start, and gives the reason. If the wrapper script ends with an error code, the toast says that the speech stopped with an error, and gives the code. A stop by you shows no toast.
+In `/config`, the setting `phononVoice` is a list to pick from:
+
+| Accent | Male | Female |
+| --- | --- | --- |
+| US | Trevor, Easton, Micah, Russell, Preston, Miles, Sterling | Zoey, Juniper, Everly, Harper, Hadley, Delia, Marlowe, Brooklyn |
+| British | Spencer, Alfie, Hugh, Edwin, Toby, Teddy, Reuben | Maeve, Freya, Pippa, Elodie-Rose, Imogen, Lottie, Bryony, Tilly |
+
+The first item, `default`, is the voice that comes with the Phonon model. The list also has 12 character voices, such as Captain Silas Blackwater and The Snow Queen.
+You can hear a sample of each voice at https://huggingface.co/gradium/phonon-voices.
+
+### Messages
+
+If the engine, the Piper voice or `pw-play` is missing, the mod shows a toast and does not speak.
+
+If Phonon cannot speak, for example because a new voice cannot download, a toast names the voice. Two more toasts show a failed speech. If the speech process cannot start, the toast says that the speech did not start, and gives the reason. If the wrapper script ends with an error code, the toast says that the speech stopped with an error, and gives the code. A stop by you shows no toast.
 
 ## Glyphs
 
@@ -133,8 +164,9 @@ A marketplace install puts the plugin folder at `~/.claude/plugins/cache/claude-
 ## How a speech stops
 
 Each speech runs through one small shell script, the wrapper script, `scripts/speak-wrapper.sh`.
-It runs one Piper process into one `pw-play` process.
-The script reads named arguments, in any order: `--piper`, `--model`, `--sample-rate`, `--length-scale` and `--player`.
+It runs one engine process into one `pw-play` process. The engine is Piper, or `scripts/phonon-engine.sh`, which runs Phonon with the same arguments as Piper.
+Phonon gives its audio only when a whole text is ready. So the mod cuts the text into short pieces of whole sentences, and the engine script makes the next piece while the current one plays.
+The script reads named arguments, in any order: `--engine`, `--model`, `--sample-rate`, `--length-scale` and `--player`.
 The text comes on standard input. A missing or unknown argument makes the script exit with code 2 and print one usage line.
 The script writes its process id to this file:
 
@@ -168,7 +200,7 @@ Do these checks in a live session after you install the mod. Use the fullscreen 
 
 The automatic tests do not check these items in a live session:
 
-- Real audio from Piper and `pw-play`.
+- Real audio from Phonon, Piper and `pw-play`.
 - A real mouse click on the control.
 - The mod folder (`$.plugin.root`) that Claude Code gives the mod when it loads it.
 
@@ -214,15 +246,17 @@ With mise, `mise run check` runs the same command. `bun run check` does the same
 3. `claude plugin validate .`
 4. `claude plugin test .`
 5. `bash tests/wrapper.check.sh`
-6. `bash tests/save-reply.check.sh`
+6. `bash tests/phonon.check.sh`
+7. `bash tests/save-reply.check.sh`
 
+`tests/phonon.check.sh` runs the engine script of Phonon with a fake `ptts`.
 `tests/wrapper.check.sh` runs the wrapper script with a fake Piper and a fake player, and stops it with the stop script of the mod, `scripts/speak-stop.sh`.
 It also checks the pid rule: a stop ends only the wrapper script, and a pid file that holds no process id is removed with exit code 1.
 The checks need no script in `~/.local/bin`.
 
 ## Security
 
-The mod runs with your permissions. It is not sandboxed. It runs shell scripts and programs, such as Piper and `pw-play`, under your user account. The scripts can read and change the files that your user account can change. Read the code before you install the mod.
+The mod runs with your permissions. It is not sandboxed. It runs shell scripts and programs, such as `ptts`, Piper and `pw-play`, under your user account. The scripts can read and change the files that your user account can change. Read the code before you install the mod.
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
 

@@ -12,6 +12,7 @@
     "mod",
     "speech",
     "text-to-speech",
+    "phonon",
     "piper",
     "voice"
   ],
@@ -19,18 +20,81 @@
     "claude-code": ">=2.1.337"
   },
   "types": "./types/index.d.ts",
+  "network": {
+    "hosts": ["huggingface.co", "*.hf.co"]
+  },
   "userConfig": {
+    "engine": {
+      "type": "string",
+      "title": "Engine",
+      "description": "The program that makes the voice",
+      "default": "phonon",
+      "options": ["phonon", "piper"]
+    },
+    "phononVoice": {
+      "type": "string",
+      "title": "Phonon voice",
+      "description": "The voice when the engine is phonon; default is the voice that Phonon itself uses. A new voice downloads at its first use",
+      "options": [
+        "default",
+        "Trevor",
+        "Easton",
+        "Micah",
+        "Russell",
+        "Preston",
+        "Miles",
+        "Sterling",
+        "Spencer",
+        "Alfie",
+        "Hugh",
+        "Edwin",
+        "Toby",
+        "Teddy",
+        "Reuben",
+        "Zoey",
+        "Juniper",
+        "Everly",
+        "Harper",
+        "Hadley",
+        "Delia",
+        "Marlowe",
+        "Brooklyn",
+        "Maeve",
+        "Freya",
+        "Pippa",
+        "Elodie-Rose",
+        "Imogen",
+        "Lottie",
+        "Bryony",
+        "Tilly",
+        "Captain Silas Blackwater",
+        "Morwenna of the Deep",
+        "Old Mortlake",
+        "Azgorath",
+        "Fennick the Young Elf",
+        "The Thing Under the Stairs",
+        "Vyrmathrax the Ancient",
+        "Grub the Ogre",
+        "Master Aldric",
+        "The Snow Queen",
+        "Sir Bramwell",
+        "Fairy Godmother"
+      ],
+      "default": "default"
+    },
     "voice": {
       "type": "string",
-      "title": "Voice",
-      "description": "Voice file name without .onnx; empty means the first voice found",
+      "title": "Piper voice",
+      "description": "The voice when the engine is piper: a voice file name without .onnx; empty means the first voice found",
       "default": ""
     },
-    "speed": {
+    "speechSpeed": {
       "type": "number",
       "title": "Speed",
-      "description": "Piper length scale; 1.0 is normal, below 1.0 is faster",
-      "default": 1
+      "description": "1 is normal, 1.2 is 20% faster, 0.8 is 20% slower. Phonon goes from about 0.8 to 1.2",
+      "default": 1,
+      "min": 0.5,
+      "max": 2
     },
     "maxChars": {
       "type": "number",

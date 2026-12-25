@@ -46,6 +46,9 @@ run_case() {
 echo "shell check wrapper" >> "$RUN_LOG"
 exit "$CODE_WRAPPER"
 EOF
+  cat > "$copy/tests/phonon.check.sh" <<'EOF'
+echo "shell check phonon" >> "$RUN_LOG"
+EOF
   cat > "$copy/tests/save-reply.check.sh" <<'EOF'
 echo "shell check save-reply" >> "$RUN_LOG"
 exit "$CODE_SAVE"
@@ -62,12 +65,13 @@ bun run typecheck
 claude plugin validate .
 claude plugin test .
 shell check wrapper
+shell check phonon
 shell check save-reply'
 
 run_case all_pass 0 0 0 0 0 0
 [ "$code" = 0 ] || fail "SPEECH-9: all checks pass, but the command exits $code"
 [ "$(cat "$runlog")" = "$expected_all" ] || fail "SPEECH-9: the steps did not run in order: $(cat "$runlog")"
-pass "SPEECH-9: all six steps run in order and the command exits 0"
+pass "SPEECH-9: all seven steps run in order and the command exits 0"
 
 run_case lint_fails 1 0 0 0 0 0
 [ "$code" != 0 ] || fail "SPEECH-9: lint fails, but the command exits 0"

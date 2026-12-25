@@ -32,15 +32,19 @@ async function spoken($: Engine, on: On, reply: string): Promise<string> {
   return seen.spawns[0]?.input ?? "";
 }
 
-test("the default reads the entire reply, including a 6000-character sample", async ($, on) => {
-  const reply = longReply();
-  expect(reply.length).toBeGreaterThanOrEqual(6000);
-  expect(await spoken($, on, reply)).toBe(reply);
-});
+test(
+  "the default reads the entire reply, including a 6000-character sample",
+  { options: { engine: "piper" } },
+  async ($, on) => {
+    const reply = longReply();
+    expect(reply.length).toBeGreaterThanOrEqual(6000);
+    expect(await spoken($, on, reply)).toBe(reply);
+  },
+);
 
 test(
   "with a limit set, the 6000-character sample is cut at a sentence end and ends with the rest sentence",
-  { options: { maxChars: 1000 } },
+  { options: { engine: "piper", maxChars: 1000 } },
   async ($, on) => {
     const reply = longReply();
     const said = await spoken($, on, reply);

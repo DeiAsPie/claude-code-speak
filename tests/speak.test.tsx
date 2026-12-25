@@ -38,26 +38,26 @@ test("nothing speaks before the press", async ($, on) => {
   await last.unmount();
 });
 
-test("one press speaks the entire reply through one Piper process into the player", async ($, on) => {
+test("one press speaks the entire reply through one engine process into the player", async ($, on) => {
   const seen = bottoms(on);
   await finishedReply($);
 
   const last = await $.ui.mount(row("b2", "Last block."));
   await last.press({ key: "speak" });
 
-  // The fake Piper is the spawn bottom: it records the text and the process chain.
+  // The fake engine is the spawn bottom: it records the text and the process chain.
   expect(seen.spawns).toHaveLength(1);
-  expect(seen.spawns[0]?.input).toBe("First block.\n\nLast block.");
-  // The wrapper runs Piper into the player; tests/wrapper.check.sh runs it with a fake Piper and a fake player.
+  expect(seen.spawns[0]?.input).toBe("First block. Last block.");
+  // The wrapper runs the engine into the player; tests/wrapper.check.sh runs it with a fake engine and a fake player.
   expect(seen.spawns[0]?.argv).toEqual([
     "bash",
     "/mod/scripts/speak-wrapper.sh",
-    "--piper",
-    "/home/u/.local/bin/piper",
+    "--engine",
+    "/mod/scripts/phonon-engine.sh",
     "--model",
-    "/home/u/.local/share/piper-voices/en_US-mike-medium.onnx",
+    "default",
     "--sample-rate",
-    "22050",
+    "24000",
     "--length-scale",
     "1",
     "--player",
