@@ -16,9 +16,9 @@ function fileName(word: string): string {
   const slashes = core.split("/").length - 1;
   if (!/^[~/.]/.test(core) && slashes < 2 && !/\.[\p{L}\p{N}_]+$/u.test(last))
     return word;
-  if (/^~\/?$/.test(core)) return pre + "home folder" + post;
-  if (core === "/") return pre + "root folder" + post;
-  return pre + last + post;
+  if (/^~\/?$/.test(core)) return `${pre}home folder${post}`;
+  if (core === "/") return `${pre}root folder${post}`;
+  return `${pre}${last}${post}`;
 }
 
 /** The first characters of a line that starts a new block: heading, bullet, quote, numbered item or table row. */
