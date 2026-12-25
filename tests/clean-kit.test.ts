@@ -190,10 +190,11 @@ test("a comparison is spoken with each usual unit and mark", async ($, on) => {
 
 test("a comparison at the start of a line or a table row is spoken, and a quote is not one", async ($, on) => {
   const reply =
-    "| Time | Grade |\n| --- | --- |\n| < 5 ms | fast |\n| > 5 ms | slow |\n\n< 5 ms is fine.\n\n> 5 people came.";
+    "| Time | Grade |\n| --- | --- |\n| < 5 ms | fast |\n| > 5 ms | slow |\n| >200ms | bad |\n\n< 5 ms is fine.\n\n> 5 people came.";
   const said = await spoken($, on, reply);
   expect(said).toContain("less than 5 milliseconds, fast.");
   expect(said).toContain("greater than 5 milliseconds, slow.");
+  expect(said).toContain("greater than 200 milliseconds, bad.");
   expect(said).toContain("less than 5 milliseconds is fine.");
   expect(said).not.toContain("greater than 5 people");
 });

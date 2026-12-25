@@ -40,7 +40,7 @@ function tableRow(line: string): string {
   if (!/^\s*\|.*\|\s*$/.test(line)) return line;
   return line
     .split("|")
-    .map((cell) => cell.trim().replace(CELL_GREATER, "greater than"))
+    .map((cell) => cell.trim().replace(CELL_GREATER, "greater than "))
     .filter((cell) => cell !== "")
     .join(", ");
 }
