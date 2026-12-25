@@ -6,6 +6,7 @@ import {
   bottoms,
   completeTurn,
   row,
+  speechEnd,
   startTurn,
   text,
   valueAfter,
@@ -25,33 +26,37 @@ async function pressAfterReply($: Engine): Promise<void> {
 /** The arguments of the speech chain that the fake Piper got. */
 const chain = (argv: readonly string[] | undefined) => (argv ?? []).join(" ");
 
-test("an empty voice setting speaks with the first voice found and its sample rate", async ($, on) => {
-  const seen = bottoms(on, {
-    voiceFiles: [
-      "en_US-mike-medium.onnx.json",
-      "en_US-mike-medium.onnx",
-      "en_GB-alan-low.onnx",
-      "en_GB-alan-low.onnx.json",
-      "current",
-      "speed",
-    ],
-    settings: {
-      "en_GB-alan-low": voiceSettings(16000),
-      "en_US-mike-medium": voiceSettings(22050),
-    },
-  });
-  await pressAfterReply($);
+test(
+  "an empty voice setting speaks with the first voice found and its sample rate",
+  { options: { engine: "piper" } },
+  async ($, on) => {
+    const seen = bottoms(on, {
+      voiceFiles: [
+        "en_US-mike-medium.onnx.json",
+        "en_US-mike-medium.onnx",
+        "en_GB-alan-low.onnx",
+        "en_GB-alan-low.onnx.json",
+        "current",
+        "speed",
+      ],
+      settings: {
+        "en_GB-alan-low": voiceSettings(16000),
+        "en_US-mike-medium": voiceSettings(22050),
+      },
+    });
+    await pressAfterReply($);
 
-  expect(seen.spawns).toHaveLength(1);
-  expect(chain(seen.spawns[0]?.argv)).toContain(
-    "/home/u/.local/share/piper-voices/en_GB-alan-low.onnx",
-  );
-  expect(seen.spawns[0]?.argv).toContain("16000");
-});
+    expect(seen.spawns).toHaveLength(1);
+    expect(chain(seen.spawns[0]?.argv)).toContain(
+      "/home/u/.local/share/piper-voices/en_GB-alan-low.onnx",
+    );
+    expect(seen.spawns[0]?.argv).toContain("16000");
+  },
+);
 
 test(
   "a voice that is not in the voice folder shows a clear toast and starts no process",
-  { options: { voice: "en_GB-jenny-medium" } },
+  { options: { engine: "piper", voice: "en_GB-jenny-medium" } },
   async ($, on) => {
     const seen = bottoms(on);
     await pressAfterReply($);
@@ -63,25 +68,35 @@ test(
   },
 );
 
-test("an empty voice folder shows a clear toast and starts no process", async ($, on) => {
-  const seen = bottoms(on, { voiceFiles: ["current", "speed", "no-rewrite"] });
-  await pressAfterReply($);
+test(
+  "an empty voice folder shows a clear toast and starts no process",
+  { options: { engine: "piper" } },
+  async ($, on) => {
+    const seen = bottoms(on, {
+      voiceFiles: ["current", "speed", "no-rewrite"],
+    });
+    await pressAfterReply($);
 
-  expect(seen.spawns).toEqual([]);
-  expect(seen.toasts).toEqual([
-    "Speak: no voice found in /home/u/.local/share/piper-voices. Add a Piper voice: <voice>.onnx and <voice>.onnx.json.",
-  ]);
-});
+    expect(seen.spawns).toEqual([]);
+    expect(seen.toasts).toEqual([
+      "Speak: no voice found in /home/u/.local/share/piper-voices. Add a Piper voice: <voice>.onnx and <voice>.onnx.json.",
+    ]);
+  },
+);
 
-test("a missing Piper shows a clear toast and starts no process", async ($, on) => {
-  const seen = bottoms(on, { hasPiper: false });
-  await pressAfterReply($);
+test(
+  "a missing Piper shows a clear toast and starts no process",
+  { options: { engine: "piper" } },
+  async ($, on) => {
+    const seen = bottoms(on, { hasPiper: false });
+    await pressAfterReply($);
 
-  expect(seen.spawns).toEqual([]);
-  expect(seen.toasts).toEqual([
-    "Speak: Piper is not at /home/u/.local/bin/piper. Install Piper there to hear a reply.",
-  ]);
-});
+    expect(seen.spawns).toEqual([]);
+    expect(seen.toasts).toEqual([
+      "Speak: Piper is not at /home/u/.local/bin/piper. Install Piper there to hear a reply.",
+    ]);
+  },
+);
 
 test("a missing player shows a clear toast and starts no process", async ($, on) => {
   const seen = bottoms(on, { hasPlayer: false });
@@ -93,19 +108,19 @@ test("a missing player shows a clear toast and starts no process", async ($, on)
   ]);
 });
 
-test("the speed setting is the Piper length scale, 1.0 by default", async ($, on) => {
+test("the speed setting is the length scale, 1.0 by default", async ($, on) => {
   const seen = bottoms(on);
   await pressAfterReply($);
 
   const argv = seen.spawns[0]?.argv ?? [];
-  // The wrapper gives the length-scale argument to Piper; tests/wrapper.check.sh checks that with a fake Piper.
+  // The wrapper gives the length-scale argument to the engine; tests/wrapper.check.sh checks that with a fake engine.
   expect(argv[1]).toBe("/mod/scripts/speak-wrapper.sh");
   expect(valueAfter(argv, "--length-scale")).toBe("1");
 });
 
 test(
   "a speed setting of 0.8 goes to Piper as the length scale",
-  { options: { speed: 0.8 } },
+  { options: { engine: "piper", speed: 0.8 } },
   async ($, on) => {
     const seen = bottoms(on);
     await pressAfterReply($);
@@ -118,7 +133,7 @@ test(
 
 test(
   "a named voice that is in the voice folder speaks with that voice",
-  { options: { voice: "en_US-mike-medium" } },
+  { options: { engine: "piper", voice: "en_US-mike-medium" } },
   async ($, on) => {
     const seen = bottoms(on, {
       voiceFiles: [
@@ -190,3 +205,62 @@ test("the mod does not read the old current, speed or no-rewrite files", async (
     ).toEqual([]);
   }
 });
+
+test("with no settings, Phonon speaks with the voice Trevor", async ($, on) => {
+  const seen = bottoms(on);
+  await pressAfterReply($);
+
+  const argv = seen.spawns[0]?.argv ?? [];
+  expect(valueAfter(argv, "--engine")).toBe("/mod/scripts/phonon-engine.sh");
+  expect(valueAfter(argv, "--model")).toBe("Trevor");
+  expect(valueAfter(argv, "--sample-rate")).toBe("24000");
+});
+
+test(
+  "the voice setting names the Phonon voice",
+  { options: { voice: "Spencer" } },
+  async ($, on) => {
+    const seen = bottoms(on);
+    await pressAfterReply($);
+
+    expect(valueAfter(seen.spawns[0]?.argv ?? [], "--model")).toBe("Spencer");
+  },
+);
+
+test("a missing Phonon shows a clear toast and starts no process", async ($, on) => {
+  const seen = bottoms(on, { hasPhonon: false });
+  await pressAfterReply($);
+
+  expect(seen.spawns).toEqual([]);
+  expect(seen.toasts).toEqual([
+    "Speak: Phonon (the program ptts) is not found. Install it, or set the engine setting to piper.",
+  ]);
+});
+
+test(
+  "a Piper voice with the engine Phonon shows a clear toast and starts no process",
+  { options: { voice: "en_US-mike-medium" } },
+  async ($, on) => {
+    const seen = bottoms(on);
+    await pressAfterReply($);
+
+    expect(seen.spawns).toEqual([]);
+    expect(seen.toasts).toEqual([
+      'Speak: "en_US-mike-medium" is a Piper voice. Set the voice setting to a Phonon voice, such as Trevor, or set the engine setting to piper.',
+    ]);
+  },
+);
+
+test(
+  "a failure of Phonon shows how to repair it",
+  { options: { voice: "Spencer" } },
+  async ($, on) => {
+    const seen = bottoms(on, { spawnCode: 4 });
+    await pressAfterReply($);
+    await speechEnd();
+
+    expect(seen.toasts).toEqual([
+      'Speak: Phonon could not speak with the voice "Spencer". Download the voice one time, as the README shows, and check its name.',
+    ]);
+  },
+);

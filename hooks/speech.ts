@@ -2,8 +2,9 @@ import type { EngineInterface, PluginOptions } from "claude-code";
 import { atom, read, update } from "claude-code";
 
 import { prepareSpeech } from "../src/prepare";
+import { onePiecePerLine } from "../src/sentences";
 import type { SpeechPlan } from "../src/voices";
-import { PLAYER } from "../src/voices";
+import { ENGINE_FAILED, PLAYER } from "../src/voices";
 import type { Speaking } from "../types";
 import { speechPlan } from "./voices";
 
@@ -29,8 +30,8 @@ function speechRequest(plan: SpeechPlan, text: string, wrapper: string) {
     argv: [
       "bash",
       wrapper,
-      "--piper",
-      plan.piper,
+      "--engine",
+      plan.engine,
       "--model",
       plan.model,
       "--sample-rate",
@@ -40,7 +41,7 @@ function speechRequest(plan: SpeechPlan, text: string, wrapper: string) {
       "--player",
       PLAYER,
     ],
-    input: text,
+    input: plan.isLineByLine ? onePiecePerLine(text) : text,
   };
 }
 
@@ -64,7 +65,7 @@ export async function startSpeech(
   const text = prepareSpeech(reply.text, Number(options.maxChars));
   if (text === "") return;
 
-  // Check the settings, the voice, Piper and the player first: a missing one shows a toast and starts no process.
+  // Check the settings, the voice, the engine and the player first: a missing one shows a toast and starts no process.
   const planned = await speechPlan($, options);
   if (!planned.ok) {
     $.ui.toast(planned.message);
@@ -92,7 +93,9 @@ export async function startSpeech(
       // Code 143 is the TERM trap of the wrapper: a stop, not a failure.
       // A speech that nobody stopped and that ends with another non-zero code failed.
       if (code !== null && code !== 0 && code !== 143)
-        failure = `Speak: the speech stopped with an error (the wrapper script exited with code ${code}).`;
+        failure =
+          (code === ENGINE_FAILED ? planned.plan.failure : undefined) ??
+          `Speak: the speech stopped with an error (the wrapper script exited with code ${code}).`;
     } catch (error) {
       failure = `Speak: the speech did not start. ${reasonOf(error)}`;
     } finally {

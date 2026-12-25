@@ -19,5 +19,6 @@ run bun run typecheck
 run claude plugin validate .
 run claude plugin test .
 run bash tests/wrapper.check.sh
+run bash tests/phonon.check.sh
 run bash tests/save-reply.check.sh
 printf 'ALL CHECKS PASSED\n'

@@ -58,7 +58,7 @@ pid_file="$XDG_RUNTIME_DIR/speak-reply/pid"
 # Start one wrapper with a text on standard input and the named player, and wait for its pid file and its two children.
 start_with() {
   local player="$1"
-  printf '%s' "$2" | bash "$mod/scripts/speak-wrapper.sh" --piper "$HOME/.local/bin/piper" --model "$HOME/.local/share/piper-voices/fake.onnx" --sample-rate 16000 --length-scale 0.8 --player "$player" &
+  printf '%s' "$2" | bash "$mod/scripts/speak-wrapper.sh" --engine "$HOME/.local/bin/piper" --model "$HOME/.local/share/piper-voices/fake.onnx" --sample-rate 16000 --length-scale 0.8 --player "$player" &
   started=$!
   for _ in $(seq 50); do
     [ "$(cat "$pid_file" 2>/dev/null || true)" = "$started" ] && [ "$(pgrep --parent "$started" | wc -l)" -ge 2 ] && return 0
@@ -108,7 +108,7 @@ log "== SPEECH-6: the wrapper reads named arguments in any order; a bad argument
 mkdir --parents "$XDG_RUNTIME_DIR/speak-reply"
 printf '999999\n' > "$pid_file"
 code=0
-err="$(printf 'Missing.' | bash "$mod/scripts/speak-wrapper.sh" --piper "$HOME/.local/bin/piper" --model "$HOME/.local/share/piper-voices/fake.onnx" --sample-rate 16000 2>&1 >/dev/null)" || code=$?
+err="$(printf 'Missing.' | bash "$mod/scripts/speak-wrapper.sh" --engine "$HOME/.local/bin/piper" --model "$HOME/.local/share/piper-voices/fake.onnx" --sample-rate 16000 2>&1 >/dev/null)" || code=$?
 [ "$code" = 2 ] || fail "SPEECH-6: a missing argument exits $code, not 2"
 [ "$(printf '%s\n' "$err" | wc --lines)" = 1 ] || fail "SPEECH-6: a missing argument prints more than one line: $err"
 case "$err" in Usage:*) pass "SPEECH-6: a missing argument exits 2 with one usage line" ;; *) fail "SPEECH-6: no usage line: $err" ;; esac
@@ -116,12 +116,12 @@ case "$err" in Usage:*) pass "SPEECH-6: a missing argument exits 2 with one usag
 rm --force "$pid_file"
 
 code=0
-err="$(printf 'Unknown.' | bash "$mod/scripts/speak-wrapper.sh" --volume 3 --piper "$HOME/.local/bin/piper" --model "$HOME/.local/share/piper-voices/fake.onnx" --sample-rate 16000 --length-scale 1 --player pw-play 2>&1 >/dev/null)" || code=$?
+err="$(printf 'Unknown.' | bash "$mod/scripts/speak-wrapper.sh" --volume 3 --engine "$HOME/.local/bin/piper" --model "$HOME/.local/share/piper-voices/fake.onnx" --sample-rate 16000 --length-scale 1 --player pw-play 2>&1 >/dev/null)" || code=$?
 [ "$code" = 2 ] || fail "SPEECH-6: an unknown argument exits $code, not 2"
 [ "$(printf '%s\n' "$err" | wc --lines)" = 1 ] || fail "SPEECH-6: an unknown argument prints more than one line: $err"
 pass "SPEECH-6: an unknown argument exits 2 with one usage line"
 
-printf 'Reversed order.' | bash "$mod/scripts/speak-wrapper.sh" --player pw-play --length-scale 0.5 --sample-rate 16000 --model "$HOME/.local/share/piper-voices/fake.onnx" --piper "$HOME/.local/bin/piper" &
+printf 'Reversed order.' | bash "$mod/scripts/speak-wrapper.sh" --player pw-play --length-scale 0.5 --sample-rate 16000 --model "$HOME/.local/share/piper-voices/fake.onnx" --engine "$HOME/.local/bin/piper" &
 reversed=$!
 for _ in $(seq 50); do grep --quiet -- "--length-scale 0.5 --output-raw" "$work/piper.args" 2>/dev/null && grep --quiet "Reversed order." "$work/piper.text" 2>/dev/null && break; sleep 0.1; done
 grep --quiet -- "--length-scale 0.5 --output-raw" "$work/piper.args" && pass "SPEECH-6: named arguments in a reversed order reach Piper" || fail "SPEECH-6: reversed order did not reach Piper"

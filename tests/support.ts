@@ -21,6 +21,8 @@ export type World = {
   settings?: Record<string, string>;
   /** Is Piper installed? */
   hasPiper?: boolean;
+  /** Is Phonon (the program ptts) installed? */
+  hasPhonon?: boolean;
   /** Is the player installed? */
   hasPlayer?: boolean;
   /** The reason a speech process cannot start: the spawn is refused with it, so its first pull fails with the reason. */
@@ -43,7 +45,7 @@ export const fromModRoot = (argv: readonly string[]): string[] =>
   argv.map((arg) => arg.replace(/^\/.*(?=\/scripts\/[\w-]+\.sh$)/, MOD_ROOT));
 /** The record of the speech process request for a text, as the stop tests list it: the wrapper script with the settings of the tests. */
 export const spawnCall = (input: string): string =>
-  `spawn bash ${MOD_ROOT}/scripts/speak-wrapper.sh --piper ${HOME}/.local/bin/piper --model ${VOICE_DIR}/en_US-mike-medium.onnx --sample-rate 22050 --length-scale 1 --player pw-play <- ${input}`;
+  `spawn bash ${MOD_ROOT}/scripts/speak-wrapper.sh --engine ${MOD_ROOT}/scripts/phonon-engine.sh --model Trevor --sample-rate 24000 --length-scale 1 --player pw-play <- ${input}`;
 /** The value that follows a flag in an argv: the named argument of a process request. */
 export const valueAfter = (
   argv: readonly string[],
@@ -126,8 +128,11 @@ export function bottoms(on: On, world: World = {}): Seen {
   });
   on("process.run", (_, e) => {
     seen.runs.push(fromModRoot(e.argv));
-    const asksPlayer = e.argv.join(" ").includes("command -v pw-play");
-    const exitCode = asksPlayer && world.hasPlayer === false ? 1 : 0;
+    const command = e.argv.join(" ");
+    const isMissing =
+      (command.includes("command -v pw-play") && world.hasPlayer === false) ||
+      (command.includes("command -v ptts") && world.hasPhonon === false);
+    const exitCode = isMissing ? 1 : 0;
     return {
       value: {
         exitCode,

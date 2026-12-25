@@ -12,6 +12,7 @@
     "mod",
     "speech",
     "text-to-speech",
+    "phonon",
     "piper",
     "voice"
   ],
@@ -20,16 +21,22 @@
   },
   "types": "./types/index.d.ts",
   "userConfig": {
+    "engine": {
+      "type": "string",
+      "title": "Engine",
+      "description": "The voice engine: phonon or piper",
+      "default": "phonon"
+    },
     "voice": {
       "type": "string",
       "title": "Voice",
-      "description": "Voice file name without .onnx; empty means the first voice found",
+      "description": "Phonon: a voice name, empty means Trevor. Piper: a voice file name without .onnx, empty means the first voice found",
       "default": ""
     },
     "speed": {
       "type": "number",
       "title": "Speed",
-      "description": "Piper length scale; 1.0 is normal, below 1.0 is faster",
+      "description": "Length scale; 1.0 is normal, below 1.0 is faster",
       "default": 1
     },
     "maxChars": {

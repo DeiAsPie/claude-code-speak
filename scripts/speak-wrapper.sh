@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Speak the text on standard input: one Piper process piped into one player process (pw-play).
-# Named arguments, in any order: --piper PROGRAM --model FILE --sample-rate RATE --length-scale SCALE --player PROGRAM.
-# The mod gives them from the settings, the voice folder and the player name.
+# Speak the text on standard input: one engine process piped into one player process (pw-play).
+# Named arguments, in any order: --engine PROGRAM --model VOICE --sample-rate RATE --length-scale SCALE --player PROGRAM.
+# The engine is Piper, or scripts/phonon-engine.sh, which takes the same arguments. The model is the voice file of Piper or the voice name of Phonon.
 #
 # The wrapper writes its pid to the pid file that scripts/speak-pid-rule.sh names.
 # speak-stop.sh sends SIGTERM to the children of that pid, then to the wrapper, then removes the file.
-# Piper and the player must be direct children of the wrapper, so that pkill --parent reaches them.
+# The engine and the player must be direct children of the wrapper, so that pkill --parent reaches them.
 set -euo pipefail
 umask 077
 # shellcheck source-path=SCRIPTDIR source=speak-pid-rule.sh
 . "$(dirname "${BASH_SOURCE[0]}")/speak-pid-rule.sh"
 
 usage() {
-  printf 'Usage: speak-wrapper.sh --piper PROGRAM --model FILE --sample-rate RATE --length-scale SCALE --player PROGRAM < text\n' >&2
+  printf 'Usage: speak-wrapper.sh --engine PROGRAM --model VOICE --sample-rate RATE --length-scale SCALE --player PROGRAM < text\n' >&2
   exit 2
 }
 
-piper=''
+engine=''
 model=''
 rate=''
 speed=''
@@ -24,7 +24,7 @@ player=''
 while [ "$#" -gt 0 ]; do
   [ "$#" -ge 2 ] || usage
   case "$1" in
-    --piper) piper="$2" ;;
+    --engine) engine="$2" ;;
     --model) model="$2" ;;
     --sample-rate) rate="$2" ;;
     --length-scale) speed="$2" ;;
@@ -33,7 +33,7 @@ while [ "$#" -gt 0 ]; do
   esac
   shift 2
 done
-[ -n "$piper" ] && [ -n "$model" ] && [ -n "$rate" ] && [ -n "$speed" ] && [ -n "$player" ] || usage
+[[ -n "$engine" ]] && [[ -n "$model" ]] && [[ -n "$rate" ]] && [[ -n "$speed" ]] && [[ -n "$player" ]] || usage
 
 text_file=""
 
@@ -45,7 +45,7 @@ finish() {
 }
 trap finish EXIT
 text_file="$(mktemp)"
-# A stop that reaches only the wrapper also ends Piper and the player.
+# A stop that reaches only the wrapper also ends the engine and the player.
 # The handler runs finish itself: a stop that lands while the EXIT trap starts makes this exit skip that trap.
 trap 'trap "" TERM INT HUP; pkill --parent $$ || true; finish; exit 143' TERM INT HUP
 
@@ -57,6 +57,6 @@ mv --force "$speak_pid_file.$$" "$speak_pid_file"
 cat > "$text_file"
 
 # The pipeline runs in the background so that the TERM trap runs at once, not after the pipeline ends.
-"$piper" --model "$model" --input-file "$text_file" --length-scale "$speed" --output-raw \
+"$engine" --model "$model" --input-file "$text_file" --length-scale "$speed" --output-raw \
   | "$player" --raw --rate="$rate" --channels=1 --format=s16 - &
 wait "$!"

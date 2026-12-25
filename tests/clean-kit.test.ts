@@ -58,26 +58,78 @@ test("a hash is spoken as the word hash", async ($, on) => {
   );
 });
 
-test("a code block is skipped, and inline code, links and URLs are spoken as words", async ($, on) => {
-  const reply =
-    "Before.\n```ts\nconst x = 1\n```\nAfter `inline` code and [link text](https://example.com/x) and https://example.com/y.";
-  expect(await spoken($, on, reply)).toBe(
-    "Before.\n Code block skipped. \nAfter inline code and link text and link",
-  );
-});
+test(
+  "a code block is skipped, and inline code, links and URLs are spoken as words",
+  { options: { engine: "piper" } },
+  async ($, on) => {
+    const reply =
+      "Before.\n```ts\nconst x = 1\n```\nAfter `inline` code and [link text](https://example.com/x) and https://example.com/y.";
+    expect(await spoken($, on, reply)).toBe(
+      "Before.\n Code block skipped.\nAfter inline code and link text and link.",
+    );
+  },
+);
 
-test("a table, headings, bullets and quotes are spoken with no symbols", async ($, on) => {
-  const reply =
-    "| Name | Value |\n|------|-------|\n| a | 1 |\n\n# Heading\n- item one\n* item two\n> quote";
-  expect(await spoken($, on, reply)).toBe(
-    "Name Value \n ------ ------- \n a 1 \nHeading\nitem one\nitem two\nquote",
-  );
-});
+test(
+  "a table, headings, bullets and quotes are spoken with no symbols",
+  { options: { engine: "piper" } },
+  async ($, on) => {
+    const reply =
+      "| Name | Value |\n|------|-------|\n| a | 1 |\n\n# Heading\n- item one\n* item two\n> quote";
+    expect(await spoken($, on, reply)).toBe(
+      "Name, Value.\n\na, 1.\nHeading.\nitem one.\nitem two.\nquote.",
+    );
+  },
+);
 
 test("emoji are removed and symbols are spoken as words", async ($, on) => {
   const reply =
     "Done 🎉 with ✅ checks 🚀 and R&D at user@host with snake_case_name.";
   expect(await spoken($, on, reply)).toBe(
     "Done with checks and R and D at user at host with snake case name.",
+  );
+});
+
+test("the end mark after a URL stays", async ($, on) => {
+  const reply =
+    "See https://example.com/a, then stop. Is it https://example.com/b?";
+  expect(await spoken($, on, reply)).toBe("See link, then stop. Is it link?");
+});
+
+test("operators and short forms are spoken as words", async ($, on) => {
+  const reply =
+    "If a => b and x != y or n <= 3, use C# in approx. 5 min, e.g. for #342.";
+  expect(await spoken($, on, reply)).toBe(
+    "If a to b and x not equal to y or n at most 3, use C sharp in approximately 5 minutes, for example for number 342.",
+  );
+});
+
+test("units are spoken as words, and a decade, a fraction and a date stay", async ($, on) => {
+  const reply =
+    "It took 13.6 s, not 1 s or 250ms, for ~5 MB; 3/4 done on 10/12/2026 as in the 1990s.";
+  expect(await spoken($, on, reply)).toBe(
+    "It took 13.6 seconds, not 1 second or 250 milliseconds, for about 5 megabytes; 3/4 done on 10/12/2026 as in the 1990s.",
+  );
+});
+
+test(
+  "headings, bold headings and list items end with an end mark, and a wrapped line does not",
+  { options: { engine: "piper" } },
+  async ($, on) => {
+    const reply =
+      "## What changed\n**Fast start**\nA line that\ngoes on.\n1. First step\n2. Is it done?\n- Last ✅";
+    expect(await spoken($, on, reply)).toBe(
+      "What changed.\n Fast start.\nA line that\ngoes on.\n1: First step.\n2: Is it done?\nLast.",
+    );
+  },
+);
+
+test("Phonon gets a short first piece, then pieces of whole sentences, one on each line", async ($, on) => {
+  const first = "This first sentence is long enough to play alone.";
+  const other =
+    "This sentence has some more words, so that three of them fill one piece.";
+  const reply = [first, other, other, other, "Done."].join(" ");
+  expect(await spoken($, on, reply)).toBe(
+    [first, `${other} ${other}`, `${other} Done.`].join("\n"),
   );
 });

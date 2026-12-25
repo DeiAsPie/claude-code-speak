@@ -3,13 +3,54 @@ export const voiceDir = (home: string): string =>
   `${home}/.local/share/piper-voices`;
 export const piperPath = (home: string): string => `${home}/.local/bin/piper`;
 
-/** What one speech needs: the Piper program, the voice model file, its sample rate and the Piper length scale. */
+/** What one speech needs. */
 export type SpeechPlan = {
-  piper: string;
+  /** The engine program: Piper, or the script that runs Phonon with the arguments of Piper. */
+  engine: string;
+  /** The voice for the engine: the model file of a Piper voice, or the name of a Phonon voice. */
   model: string;
   sampleRate: number;
+  /** The length scale: 1 is normal, below 1 is faster. */
   speed: number;
+  /** Does the engine make one line at a time? Then the text goes to it in short pieces. */
+  isLineByLine: boolean;
+  /** The toast text when the engine itself fails (exit code ENGINE_FAILED). */
+  failure?: string;
 };
+
+/** The voice engines, by the value of the engine setting. */
+export type Engine = "phonon" | "piper";
+
+/** The engine from the setting. Only the word piper selects Piper. */
+export const parseEngine = (value: unknown): Engine =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase() === "piper"
+    ? "piper"
+    : "phonon";
+
+/** The Phonon voice when the voice setting is empty. */
+export const PHONON_VOICE = "Trevor";
+/** The sample rate of all Phonon voices. */
+export const PHONON_SAMPLE_RATE = 24000;
+/** The exit code of scripts/phonon-engine.sh when Phonon fails. */
+export const ENGINE_FAILED = 4;
+
+/** The toast text when the Phonon program is missing. */
+export const PHONON_MESSAGE =
+  "Speak: Phonon (the program ptts) is not found. Install it, or set the engine setting to piper.";
+
+/** The toast text when the voice setting holds a Piper voice, such as en_US-mike-medium, but the engine is Phonon. */
+export const piperVoiceMessage = (voice: string): string =>
+  `Speak: "${voice}" is a Piper voice. Set the voice setting to a Phonon voice, such as ${PHONON_VOICE}, or set the engine setting to piper.`;
+
+/** Does the name have the form of a Piper voice: language, region, name, quality? */
+export const isPiperVoice = (voice: string): boolean =>
+  /^[a-z]{2,3}_[A-Z]{2}-/.test(voice);
+
+/** The toast text when Phonon fails. The usual cause is a voice that was never downloaded. */
+export const phononFailure = (voice: string): string =>
+  `Speak: Phonon could not speak with the voice "${voice}". Download the voice one time, as the README shows, and check its name.`;
 
 /** The sample rate when the voice settings file does not give one. */
 export const DEFAULT_SAMPLE_RATE = 22050;
