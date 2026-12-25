@@ -4,7 +4,12 @@ import { atom, read, update } from "claude-code";
 import { prepareSpeech } from "../src/prepare";
 import { onePiecePerLine } from "../src/sentences";
 import type { SpeechPlan } from "../src/voices";
-import { DOWNLOAD_LINE, ENGINE_FAILED, PLAYER } from "../src/voices";
+import {
+  DOWNLOAD_LINE,
+  ENGINE_FAILED,
+  PLAYER,
+  STARTED_LINE,
+} from "../src/voices";
 import type { Speaking } from "../types";
 import { speechPlan } from "./voices";
 
@@ -14,7 +19,7 @@ const speaking = atom(
   null as Speaking | null,
   { shape: "speaking-2" },
 );
-// The count of starts. Each start takes the next number and writes it into the speaking state, so a loop acts only while the state holds its own number. A module variable would restart on a plugin reload; the atom does not.
+// The count of starts and stops. Each start takes the next number and writes it into the speaking state, so a loop acts only while the state holds its own number. A stop takes a number too, so that a start that still gets ready sees it and gives up. A module variable would restart on a plugin reload; the atom does not.
 const starts = atom({ plugin: "speak", key: "starts" } as const, 0, {
   shape: "starts-1",
 });
@@ -45,8 +50,14 @@ function speechRequest(plan: SpeechPlan, text: string, wrapper: string) {
   };
 }
 
-/** Stop the speech that plays now, with its whole process chain. */
+/** Stop the speech that plays now or gets ready now. */
 export async function stopSpeech($: EngineInterface): Promise<void> {
+  await update($, starts, (n) => n + 1);
+  await endSpeech($);
+}
+
+/** End the speech that plays now, with its whole process chain. */
+async function endSpeech($: EngineInterface): Promise<void> {
   // The state clears first: the end of the stopped speech process is then no failure.
   await update($, speaking, () => null);
   await $.process.run(["bash", script($, "speak-stop.sh")]);
@@ -73,21 +84,31 @@ export async function startSpeech(
   const text = prepareSpeech(reply.text, Number(options.maxChars));
   if (text === "") return;
 
-  // Check the settings, the voice, the engine and the player first: a missing one shows a toast and starts no process.
+  // The number comes first: a later start or stop takes a higher one, and this start then gives up.
+  const start = await update($, starts, (n) => n + 1);
+  const isReplaced = async () => (await read($, starts)) !== start;
+
+  // Check the settings, the voice, the engine and the player: a missing one shows a toast and starts no process.
   const planned = await speechPlan($, options);
+  if (await isReplaced()) return;
   if (!planned.ok) {
     $.ui.toast(planned.message);
     return;
   }
 
-  await stopSpeech($);
+  await endSpeech($);
   const request = speechRequest(
     planned.plan,
     text,
     script($, "speak-wrapper.sh"),
   );
-  const start = await update($, starts, (n) => n + 1);
+  if (await isReplaced()) return;
   await update($, speaking, () => ({ id: reply.id, start }));
+  // A start or a stop that came between the check and the write: take the state back.
+  if (await isReplaced()) {
+    await update($, speaking, (now) => (now?.start === start ? null : now));
+    return;
+  }
   // The child lives as long as this loop, so the loop runs after the hook returns.
   void (async () => {
     // A loop of an older start must not touch the state of this one, also when both speak the same reply.
@@ -99,6 +120,12 @@ export async function startSpeech(
       while (!step.done) {
         if (planned.plan.download && step.value.text.includes(DOWNLOAD_LINE))
           $.ui.toast(planned.plan.download);
+        // A stop that came before the wrapper wrote its pid file found nothing to end. End the speech now.
+        if (
+          step.value.text.includes(STARTED_LINE) &&
+          (await read($, speaking)) === null
+        )
+          await endSpeech($);
         step = await child.next();
       }
       const { code } = step.value;

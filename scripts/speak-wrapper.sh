@@ -41,6 +41,8 @@ text_file=""
 # The trap is set before mktemp, so a stop between them leaves no text file.
 finish() {
   if [ -n "$text_file" ]; then rm --force "$text_file"; fi
+  # Under the lock, so that a newer wrapper cannot write its pid between the check and the removal.
+  speak_lock
   if [ "$(cat "$speak_pid_file" 2>/dev/null || true)" = "$$" ]; then rm --force "$speak_pid_file"; fi
 }
 trap finish EXIT
@@ -51,8 +53,16 @@ trap 'trap "" TERM INT HUP; pkill --parent $$ || true; finish; exit 143' TERM IN
 
 mkdir --parents "$speak_run_dir"
 chmod 700 "$speak_run_dir"
+# Under one lock: end a wrapper that started just before and that no stop has reached, then write the own pid.
+speak_lock
+old="$(cat "$speak_pid_file" 2> /dev/null || true)"
+# shellcheck disable=SC2310 # both functions only answer yes or no
+if speak_is_plain_id "$old" && speak_is_wrapper "$old"; then speak_end_wrapper "$old"; fi
 printf '%s\n' "$$" > "$speak_pid_file.$$"
 mv --force "$speak_pid_file.$$" "$speak_pid_file"
+speak_unlock
+# The mod reads this line: from now on, a stop finds this wrapper.
+printf 'speak-wrapper: started\n' >&2
 
 cat > "$text_file"
 

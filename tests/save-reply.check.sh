@@ -37,4 +37,24 @@ pass "an old world-readable directory and file become 0700 and 0600"
 [ -z "$(find "$work/state" -perm /077 -path "*speak-reply*")" ] || fail "a group or other bit is set"
 pass "no group or other bit under speak-reply"
 
+# 4. A save that is not complete leaves the old reply in place, so no reader and no second session sees a mixed text.
+mkfifo "$work/slow"
+bash "$mod/scripts/save-reply.sh" "$dir" "$file" < "$work/slow" &
+save=$!
+exec 3> "$work/slow"
+printf 'Third ' >&3
+sleep 0.3
+held="$(cat "$file")"
+[[ $held == 'Second reply.' ]] || fail "a save that is not complete changed the saved reply"
+printf 'reply.' >&3
+exec 3>&-
+wait "$save"
+held="$(cat "$file")"
+mode="$(stat --format=%a "$file")"
+files="$(find "$dir" -type f)"
+[[ $held == 'Third reply.' ]] || fail "the file does not hold the third reply"
+[[ $mode == 600 ]] || fail "the replaced file is not 0600"
+[[ $files == "$file" ]] || fail "a temporary file is left"
+pass "the reply is replaced in one step, with no temporary file left"
+
 log "ALL CHECKS PASSED"

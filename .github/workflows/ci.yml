@@ -50,3 +50,6 @@ jobs:
 
       - name: Run all checks
         run: bash tests/check.sh
+
+      - name: Check the check command itself
+        run: bash tests/check-command.check.sh

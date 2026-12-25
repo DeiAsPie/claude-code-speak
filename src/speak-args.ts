@@ -16,6 +16,10 @@ export const AUTO_SPEAK_ON_TEXT = "Auto-speak is on: every reply is spoken.";
 export const AUTO_SPEAK_OFF_TEXT =
   "Auto-speak is off: use /speak last to hear the last reply.";
 
+/** The answer to /speak on or off when the value could not be saved. */
+export const notSavedText = (isOn: boolean): string =>
+  `Auto-speak could not be saved. It is still ${isOn ? "on" : "off"}.`;
+
 /** The answer to /speak status. */
 export function statusText(isOn: boolean): string {
   return isOn ? "Auto-speak is on." : "Auto-speak is off.";

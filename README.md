@@ -12,7 +12,7 @@ The reply text stays on your machine. The mod uses the network only to download 
 
 - Claude Code 2.1.337 or later.
 - Linux with PipeWire. The mod plays audio with `pw-play`.
-- `bash` and `pkill` (procps).
+- `bash`, `pkill` (procps) and `flock` (util-linux).
 - A Nerd Font, version 3 or later, in your terminal for the default glyphs. Without one, set plain glyphs (see [Glyphs](#glyphs)).
 - Phonon (the program `ptts`) on your `PATH`. Or Piper, with one or more Piper voices.
 
@@ -67,7 +67,7 @@ claude plugin install speak --marketplace DeiAsPie/claude-code-speak
 
 In a Claude Code session, type `/plugin install speak --marketplace DeiAsPie/claude-code-speak`.
 
-Then show and set the settings of the mod (see [Settings](#settings)):
+Then set the settings of the mod in `/config` (see [Settings](#settings)). This command shows them and tells which are set:
 
 ```sh
 claude plugin configure speak@claude-code-speak
@@ -105,7 +105,7 @@ Only one reply speaks at a time. A new speech stops the old speech first.
 
 ## Settings
 
-Change the settings in `/config`, or with `claude plugin configure speak@claude-code-speak`. A changed setting stops a speech that plays.
+Change the settings in `/config`, or with `/plugin configure speak@claude-code-speak` in a session. A changed setting stops a speech that plays.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -175,6 +175,8 @@ ${XDG_RUNTIME_DIR:-/tmp}/speak-reply/pid
 ```
 
 The folder is private (mode 0700) and the file is private (mode 0600).
+If another wrapper still speaks at that moment, the script stops it first. A lock file in the same folder lets only one script at a time do this.
+
 At exit, the script removes the file only if the file still holds its own process id.
 
 The mod has its own stop script, `scripts/speak-stop.sh`. It reads that file. It stops the child processes of that process id, then the process itself, and then removes the file.
@@ -213,15 +215,21 @@ With that hook and auto-speak on, you hear each reply two times.
 This fish command removes only that Stop hook from `~/.claude/settings.json`.
 It keeps all other Stop hooks and all other settings.
 It first makes a backup named `settings.json.bak-<date>`.
+If `settings.json` is a link, the command changes the file that the link points to, and the backup is next to that file.
 
 ```fish
-set settings ~/.claude/settings.json
+set settings (realpath ~/.claude/settings.json)
 set backup $settings.bak-(date +%Y%m%d-%H%M%S)
-cp --archive $settings $backup
-and jq --arg command '$HOME/.local/bin/speak-reply' 'if .hooks.Stop then .hooks.Stop |= map(if any(.hooks[]?; .command == $command) then (.hooks |= map(select(.command != $command))) | select(.hooks | length > 0) else . end) else . end' $settings >$settings.tmp
-and chmod --reference=$settings $settings.tmp
-and mv $settings.tmp $settings
-and echo "Removed the speak-reply Stop hook. Backup: $backup"
+set hook '$HOME/.local/bin/speak-reply'
+if jq --exit-status --arg command $hook 'any(.hooks.Stop[]?.hooks[]?; .command == $command)' $settings >/dev/null
+    cp --archive $settings $backup
+    and jq --arg command $hook 'if .hooks.Stop then .hooks.Stop |= map(if any(.hooks[]?; .command == $command) then (.hooks |= map(select(.command != $command))) | select(.hooks | length > 0) else . end) else . end' $settings >$settings.tmp
+    and chmod --reference=$settings $settings.tmp
+    and mv $settings.tmp $settings
+    and echo "Removed the speak-reply Stop hook. Backup: $backup"
+else
+    echo "Found no speak-reply Stop hook. Nothing changed."
+end
 ```
 
 If a Stop group holds only the speak-reply hook, the command removes the whole group.

@@ -7,8 +7,9 @@
 function fileName(word: string): string {
   const [, pre = "", core = "", post = ""] =
     /^([("[{<]*)([\s\S]*?)([)"\]}>.,;:!?]*)$/.exec(word) ?? [];
-  // A fraction, a count such as 21/21 or a date is no path.
-  if (!core.includes("/") || /^\d+(\/\d+)+$/.test(core)) return word;
+  // A fraction, a count such as 21/21, a date or a list of versions such as 3.11/3.12 is no path.
+  if (!core.includes("/") || /^v?\d+(\.\d+)*(\/v?\d+(\.\d+)*)+$/.test(core))
+    return word;
 
   // As in Perl's split, empty parts at the end are dropped: src/hooks/ ends in hooks.
   const parts = core.replace(/\/+$/, "").split("/");
@@ -24,12 +25,22 @@ function fileName(word: string): string {
 /** The first characters of a line that starts a new block: heading, bullet, quote, numbered item or table row. */
 const BLOCK_START = /^\s*(?:#{1,6}\s|[-*+]\s|>|\d+[.)]\s|\|)/;
 
+/** The units that can follow a number in a comparison, as the text of a regular expression. */
+const AMOUNT_UNIT =
+  "e[+-]?\\d+|%|x|k|K|M|px|[KMGTP]i[Bb]|[kKMGTP]?[Bb]|[kKMGT]?bps|[kMG]?Hz|[mµun]?s|secs?|mins?|hrs?|h|d|days?|[kcm]?m|[km]?g|fps";
+
+/** A number with its unit, as the text of a regular expression. The word 2FA and the file 1.txt are none. */
+const AMOUNT = `(?:\\*\\*)?~?[$€£-]?(?:\\d+(?:[.,]\\d+)*|\\.\\d+)(?:${AMOUNT_UNIT})?(?![\\p{L}\\p{N}_>]|\\.\\p{L})`;
+
+/** A table cell that starts with "greater than". At a line start the same sign is a quote. */
+const CELL_GREATER = new RegExp(`^>(?=[ \\t]*${AMOUNT})`, "u");
+
 /** A table row becomes its cells with commas between them. Other lines stay. */
 function tableRow(line: string): string {
   if (!/^\s*\|.*\|\s*$/.test(line)) return line;
   return line
     .split("|")
-    .map((cell) => cell.trim())
+    .map((cell) => cell.trim().replace(CELL_GREATER, "greater than "))
     .filter((cell) => cell !== "")
     .join(", ");
 }
@@ -79,8 +90,11 @@ type Rule = [
 const RULES: Rule[] = [
   // Code fences become a spoken stub.
   [/```[\s\S]*?```/g, () => " Code block skipped. "],
+  // Long runs of spaces and empty lines go first: the rules below look back over them, which takes long.
+  [/[ \t]{2,}/g, () => " "],
+  [/\n(?:[ \t]*\n){2,}/g, () => "\n\n"],
   // The separator row of a table and a horizontal rule are not spoken.
-  [/^[ \t]*\|?[ \t:|-]*-{3,}[ \t:|-]*$/gm, () => ""],
+  [/^(?=.*---)[ \t:|-]+$/gm, () => ""],
   // Each block ends with an end mark. A line that is all bold is a heading too. This rule needs the marks at the line start, so it runs before they go.
   [/^[\s\S]*$/, endMarks],
   // Inline code: keep the words, drop the backticks.
@@ -100,6 +114,29 @@ const RULES: Rule[] = [
   [/[ \t]*(?:<=|≤)[ \t]*/g, () => " at most "],
   [/[ \t]*(?:>=|≥)[ \t]*/g, () => " at least "],
   [/[ \t]*(?<!=)={2,3}(?!=)[ \t]*/g, () => " equals "],
+  // A comparison with a number. A tag, a type such as Array<string>, a quote, a shell redirect and a menu path such as Settings > Privacy are none.
+  [
+    new RegExp(
+      `(?<=^[ \\t]*|[^\\s>][ \\t]|[("'*])<(?=[ \\t]*${AMOUNT})`,
+      "gmu",
+    ),
+    () => "less than ",
+  ],
+  [
+    new RegExp(`(?<=[^\\s>][ \\t]|[(*])>(?=[ \\t]*${AMOUNT})`, "gu"),
+    () => "greater than ",
+  ],
+  [
+    new RegExp(`(?<=[\\p{L}\\p{N}_)])<(?=${AMOUNT})`, "gu"),
+    () => " less than ",
+  ],
+  [
+    new RegExp(
+      `(?<=(?:^|[\\s(])[\\p{L}_][\\p{L}\\p{N}_.]{0,30})(?<!<[^<>\\n]{0,80})>(?=${AMOUNT})`,
+      "gmu",
+    ),
+    () => " greater than ",
+  ],
   [/[ \t]*&&[ \t]*/g, () => " and "],
   [/[ \t]*\|\|[ \t]*/g, () => " or "],
   [/\b([CF])#/g, (_, language) => `${language} sharp`],
@@ -112,11 +149,25 @@ const RULES: Rule[] = [
     (_, count, unit, short) =>
       `${count} ${UNITS[unit ?? short]}${count === "1" ? "" : "s"}`,
   ],
+  // The number after an address is a port, and two numbers are a port map.
+  [
+    /(?<![\p{L}\p{N}_.-])(\d{1,3}(?:\.\d{1,3}){3}):(\d+)(?::(\d+))?(?![\p{L}\p{N}_])/gu,
+    (_, host, port, inner) =>
+      `${host} port ${port}${inner === undefined ? "" : ` to ${inner}`}`,
+  ],
+  // The number after a domain is a port. Files such as .env.local end like a domain, so those need a usual port, and a domain follows no single slash.
+  [
+    /(?<![\p{L}\p{N}_.-]|(?<!\/)\/)([\p{L}\p{N}][\p{L}\p{N}.-]{0,80}\.(?:(?:com|org|net|io)(?=:\d\d)|(?:dev|app|local|internal)(?=:(?:80|443|\d{4,5})(?!\d)))):(\d+)(?![\p{L}\p{N}_]|:\d)/gu,
+    (_, host, port) => `${host} port ${port}`,
+  ],
   // File line numbers: main.py:42:7 becomes main.py line 42 (the column is dropped).
   [
     /(\.[\p{L}\p{N}_]+):(\d+)(?::\d+)?(?![\p{L}\p{N}_])/gu,
     (_, ext, line) => `${ext} line ${line}`,
   ],
+  // A lone slash joins two numbers, or is spoken between two words. Elsewhere it is the root folder.
+  [/(?<=\d) \/ (?=\d)/g, () => "/"],
+  [/(?<=[\p{L}\p{N}_)"'] )\/(?= [\p{L}\p{N}])/gu, () => "slash"],
   // Each word that is a path becomes its file name.
   [/\S+/g, fileName],
   // Command flags: remove the leading one or two dashes before a letter.
@@ -136,8 +187,11 @@ const RULES: Rule[] = [
   [/@/g, () => " at "],
   // Symbols, slashes and underscores become spaces. A slash between digits stays: the engine reads 3/4.
   [/[~^\\{}[\]<>=|*#_]|(?<!\d)\/|\/(?!\d)/g, () => " "],
-  // Emoji and dingbats are removed.
-  [/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, () => ""],
+  // Emoji and dingbats are removed, with the invisible marks that join and style them.
+  [
+    /[\u{1F000}-\u{1FFFF}\u{231A}\u{231B}\u{2328}\u{23CF}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}|\u{200D}|\u{20E3}/gu,
+    () => "",
+  ],
   // Runs of spaces and tabs become one space.
   [/[ \t]+/g, () => " "],
   // A removed mark leaves no space before an end mark. A name such as .env keeps its space.
