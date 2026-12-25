@@ -6,7 +6,9 @@ set -euo pipefail
 umask 077
 mkdir --parents "$1"
 chmod 700 "$1"
-# Make the file private before the reply goes in, so the text is never in a wider file.
-touch "$2"
-chmod 600 "$2"
-cat > "$2"
+# Write a new private file (mktemp gives it mode 0600), then put it in place in one step.
+# So the text is never in a wider file, and two sessions that save together leave one whole reply.
+new="$(mktemp "$1/.save.XXXXXX")"
+trap 'rm --force "$new"' EXIT
+cat > "$new"
+mv --force --no-target-directory "$new" "$2"
