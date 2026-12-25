@@ -71,6 +71,10 @@ const UNITS: Record<string, string> = {
   TB: "terabyte",
 };
 
+/** A number with its unit, as the text of a regular expression. The word 2FA and the file 1.txt are none. */
+const AMOUNT =
+  "[$€-]?\\d+(?:[.,]\\d+)*(?:%|x|k|K|M|px|[kKMGT]?B|ms|s|min|h)?(?![\\p{L}\\p{N}_>]|\\.\\p{L})";
+
 // Each replacement is a function, so one String.replace call serves all rules; a function return is not read for $ patterns.
 type Rule = [
   pattern: RegExp,
@@ -104,12 +108,24 @@ const RULES: Rule[] = [
   [/[ \t]*(?:<=|≤)[ \t]*/g, () => " at most "],
   [/[ \t]*(?:>=|≥)[ \t]*/g, () => " at least "],
   [/[ \t]*(?<!=)={2,3}(?!=)[ \t]*/g, () => " equals "],
-  // A comparison. A tag, a type such as Array<string>, a quote and a menu path such as Settings > Privacy are none.
-  [/(?<=[^\s>][ \t])<(?=[ \t]*\d|[ \t]+\S)/g, () => "less than "],
-  [/(?<=[^\s>][ \t])>(?=[ \t]*\d)/g, () => "greater than "],
-  [/(?<=[\p{L}\p{N}_)])<(?=\d)/gu, () => " less than "],
+  // A comparison with a number. A tag, a type such as Array<string>, a quote, a shell redirect and a menu path such as Settings > Privacy are none.
   [
-    /(?<=(?:^|[\s(])[\p{L}_][\p{L}\p{N}_.]{0,30})>(?=\d)/gmu,
+    new RegExp(`(?<=[^\\s>][ \\t])<(?=[ \\t]*${AMOUNT})`, "gu"),
+    () => "less than ",
+  ],
+  [
+    new RegExp(`(?<=[^\\s>][ \\t])>(?=[ \\t]*${AMOUNT})`, "gu"),
+    () => "greater than ",
+  ],
+  [
+    new RegExp(`(?<=[\\p{L}\\p{N}_)])<(?=${AMOUNT})`, "gu"),
+    () => " less than ",
+  ],
+  [
+    new RegExp(
+      `(?<=(?:^|[\\s(])[\\p{L}_][\\p{L}\\p{N}_.]{0,30})(?<!<[^<>\\n]{0,80})>(?=${AMOUNT})`,
+      "gmu",
+    ),
     () => " greater than ",
   ],
   [/[ \t]*&&[ \t]*/g, () => " and "],
@@ -124,9 +140,9 @@ const RULES: Rule[] = [
     (_, count, unit, short) =>
       `${count} ${UNITS[unit ?? short]}${count === "1" ? "" : "s"}`,
   ],
-  // The number after an address or a domain is a port.
+  // The number after an address or a domain is a port. Files such as .env.local end like a domain, so those need a usual port.
   [
-    /(?<![\p{L}\p{N}_.])(\d{1,3}(?:\.\d{1,3}){3}|[\p{L}\p{N}_.-]{1,80}\.(?:com|org|net|io|dev|app|local|internal)):(\d+)(?![\p{L}\p{N}_])/gu,
+    /(?<![\p{L}\p{N}_./-])(\d{1,3}(?:\.\d{1,3}){3}|[\p{L}\p{N}][\p{L}\p{N}.-]{0,80}\.(?:(?:com|org|net|io)(?=:\d\d)|(?:dev|app|local|internal)(?=:(?:80|443|\d{4,5})(?!\d)))):(\d+)(?![\p{L}\p{N}_]|:\d)/gu,
     (_, host, port) => `${host} port ${port}`,
   ],
   // File line numbers: main.py:42:7 becomes main.py line 42 (the column is dropped).
@@ -134,12 +150,9 @@ const RULES: Rule[] = [
     /(\.[\p{L}\p{N}_]+):(\d+)(?::\d+)?(?![\p{L}\p{N}_])/gu,
     (_, ext, line) => `${ext} line ${line}`,
   ],
-  // A lone slash joins two numbers, or stands between two words. After a word such as "in" it is the root folder.
+  // A lone slash joins two numbers, or is spoken between two words. Elsewhere it is the root folder.
   [/(?<=\d) \/ (?=\d)/g, () => "/"],
-  [
-    /(?<=[\p{L}\p{N}_)"'] )(?<!(?:^|\s)(?:in|of|to|from|at|under|on|into|and|or|is|the) )\/(?= [\p{L}\p{N}])/gimu,
-    () => "slash",
-  ],
+  [/(?<=[\p{L}\p{N}_)"'] )\/(?= [\p{L}\p{N}])/gu, () => "slash"],
   // Each word that is a path becomes its file name.
   [/\S+/g, fileName],
   // Command flags: remove the leading one or two dashes before a letter.
@@ -161,7 +174,7 @@ const RULES: Rule[] = [
   [/[~^\\{}[\]<>=|*#_]|(?<!\d)\/|\/(?!\d)/g, () => " "],
   // Emoji and dingbats are removed, with the invisible marks that join and style them.
   [
-    /[\u{1F000}-\u{1FFFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}|\u{200D}|\u{20E3}/gu,
+    /[\u{1F000}-\u{1FFFF}\u{231A}\u{231B}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]|\u{FE0F}|\u{200D}|\u{20E3}/gu,
     () => "",
   ],
   // Runs of spaces and tabs become one space.

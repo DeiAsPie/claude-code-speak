@@ -136,17 +136,24 @@ test("Phonon gets a short first piece, then pieces of whole sentences, one on ea
 
 test("a lone slash is no folder name between two words, and joins two numbers", async ($, on) => {
   const reply =
-    "Answer yes / no at 90 km / h for 3 / 4 of it. Look in / first.";
+    "Answer yes / no at 90 km / h for 3 / 4 of it. Turn it on / off, and / or look in /.";
   expect(await spoken($, on, reply)).toBe(
-    "Answer yes slash no at 90 km slash h for 3/4 of it.\nLook in root folder first.",
+    "Answer yes slash no at 90 km slash h for 3/4 of it.\nTurn it on slash off, and slash or look in root folder.",
   );
 });
 
 test("a comparison is spoken, and a tag is not", async ($, on) => {
   const reply =
-    "Latency is < 100 ms and > 5 ms; if x<5 or y < z, open Settings > Privacy and close the <div> tag of Array<string>.";
+    "Latency is < 100 ms and > 5 ms; if x<5 or n>3, open Settings > Privacy, Settings > 2FA and the <details open>5 tag of Array<string> and Foo<3>.";
   expect(await spoken($, on, reply)).toBe(
-    "Latency is less than 100 milliseconds and greater than 5 milliseconds; if x less than 5 or y less than z, open Settings Privacy and close the div tag of Array string.",
+    "Latency is less than 100 milliseconds and greater than 5 milliseconds; if x less than 5 or n greater than 3, open Settings Privacy, Settings 2FA and the details open 5 tag of Array string and Foo 3.",
+  );
+});
+
+test("a shell redirect is no comparison", async ($, on) => {
+  const reply = "Run cat < file, or echo hi > 1.txt, or make 2>&1 at once.";
+  expect(await spoken($, on, reply)).toBe(
+    "Run cat file, or echo hi 1.txt, or make 2 and 1 at once.",
   );
 });
 
@@ -158,9 +165,10 @@ test("two versions with a slash both stay", async ($, on) => {
 });
 
 test("the port of an address is no line number", async ($, on) => {
-  const reply = "Connect to 127.0.0.1:5432 or example.com:443, see main.rs:42.";
+  const reply =
+    "Connect to 127.0.0.1:5432, example.com:443 or my-app.dev:3000, see main.rs:42, .env.local:3, src/config.local:12:5 and file.app:3.";
   expect(await spoken($, on, reply)).toBe(
-    "Connect to 127.0.0.1 port 5432 or example.com port 443, see main.rs line 42.",
+    "Connect to 127.0.0.1 port 5432, example.com port 443 or my-app.dev port 3000, see main.rs line 42, .env.local line 3, config.local line 12 and file.app line 3.",
   );
 });
 
