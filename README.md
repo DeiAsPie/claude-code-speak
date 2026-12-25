@@ -215,15 +215,21 @@ With that hook and auto-speak on, you hear each reply two times.
 This fish command removes only that Stop hook from `~/.claude/settings.json`.
 It keeps all other Stop hooks and all other settings.
 It first makes a backup named `settings.json.bak-<date>`.
+If `settings.json` is a link, the command changes the file that the link points to, and the backup is next to that file.
 
 ```fish
-set settings ~/.claude/settings.json
+set settings (realpath ~/.claude/settings.json)
 set backup $settings.bak-(date +%Y%m%d-%H%M%S)
-cp --archive $settings $backup
-and jq --arg command '$HOME/.local/bin/speak-reply' 'if .hooks.Stop then .hooks.Stop |= map(if any(.hooks[]?; .command == $command) then (.hooks |= map(select(.command != $command))) | select(.hooks | length > 0) else . end) else . end' $settings >$settings.tmp
-and chmod --reference=$settings $settings.tmp
-and mv $settings.tmp $settings
-and echo "Removed the speak-reply Stop hook. Backup: $backup"
+set hook '$HOME/.local/bin/speak-reply'
+if jq --exit-status --arg command $hook 'any(.hooks.Stop[]?.hooks[]?; .command == $command)' $settings >/dev/null
+    cp --archive $settings $backup
+    and jq --arg command $hook 'if .hooks.Stop then .hooks.Stop |= map(if any(.hooks[]?; .command == $command) then (.hooks |= map(select(.command != $command))) | select(.hooks | length > 0) else . end) else . end' $settings >$settings.tmp
+    and chmod --reference=$settings $settings.tmp
+    and mv $settings.tmp $settings
+    and echo "Removed the speak-reply Stop hook. Backup: $backup"
+else
+    echo "Found no speak-reply Stop hook. Nothing changed."
+end
 ```
 
 If a Stop group holds only the speak-reply hook, the command removes the whole group.
