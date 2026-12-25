@@ -17,7 +17,7 @@ import {
 import type { Reply } from "../../types";
 import { getAutoSpeak, setAutoSpeak } from "../auto-speak";
 import { readLastReply } from "../saved-reply";
-import { startSpeech, stopSpeech } from "../speech";
+import { startSpeech, stopOrphanSpeech, stopSpeech } from "../speech";
 
 // The state library reads each atom from a const of the file that uses it.
 const replies = atom(
@@ -78,6 +78,7 @@ export const registerSpeakCommand = (on: On, options: PluginOptions): void => {
       description: "Speak a reply: last, on, off, stop, status",
       argumentHint: "last|on|off|stop|status",
     });
+    await stopOrphanSpeech($);
     return next(e);
   });
 

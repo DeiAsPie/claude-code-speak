@@ -144,6 +144,26 @@ test("a speech that ends before the stop script returns shows no failure toast",
   await control.unmount();
 });
 
+// A changed setting reloads the mod: the state stays, the loop that waits for the speech is gone, and session.start fires again.
+test("a reload of the mod while a reply speaks stops the speech, and the control shows Speak again", async ($, on) => {
+  const { calls, toasts } = playingBottoms(on);
+  await reply($, "t1", "b1", "Only block.");
+  const control = await $.ui.mount(row("b1", "Only block."));
+  await control.press({ key: "speak" });
+  expect(await buttonText(control)).toBe(STOP);
+
+  await $.session.start({
+    cwd: "/",
+    surface: "terminal",
+    isInteractive: true,
+  });
+
+  expect(await buttonText(control)).toBe(SPEAKER);
+  expect(calls).toEqual([STOP_RUN, spawnCall("Only block."), STOP_RUN]);
+  expect(toasts).toEqual([]);
+  await control.unmount();
+});
+
 test("speech_1_a_new_speech_stops_the_old_one_first", async ($, on) => {
   const { calls } = playingBottoms(on);
   await reply($, "t1", "b1", "Old reply.");

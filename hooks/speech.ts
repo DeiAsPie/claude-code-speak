@@ -52,6 +52,14 @@ export async function stopSpeech($: EngineInterface): Promise<void> {
   await $.process.run(["bash", script($, "speak-stop.sh")]);
 }
 
+/**
+ * Stop a speech that an earlier load of the mod started. A reload, for example after a changed setting, keeps the state
+ * but ends the loop that clears it at the end of the speech, so the control would show the stop label for ever.
+ */
+export async function stopOrphanSpeech($: EngineInterface): Promise<void> {
+  if ((await read($, speaking)) !== null) await stopSpeech($);
+}
+
 /** The reason of a failed start, as the user reads it. */
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
