@@ -8,8 +8,9 @@ speak_run_dir="${XDG_RUNTIME_DIR:-/tmp}/speak-reply"
 speak_pid_file="$speak_run_dir/pid"
 
 # One script at a time reads and changes the pid file. The lock ends with speak_unlock, or with the script.
-# With no flock program, or after 5 seconds, the script goes on without the lock.
+# With no run folder, no flock program, or after 5 seconds, the script goes on without the lock.
 speak_lock() {
+  [[ -d "$speak_run_dir" ]] || return 0
   exec 9> "$speak_run_dir/lock"
   flock --wait 5 9 2> /dev/null || true
 }

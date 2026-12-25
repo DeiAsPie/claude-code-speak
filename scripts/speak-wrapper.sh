@@ -41,6 +41,8 @@ text_file=""
 # The trap is set before mktemp, so a stop between them leaves no text file.
 finish() {
   if [ -n "$text_file" ]; then rm --force "$text_file"; fi
+  # Under the lock, so that a newer wrapper cannot write its pid between the check and the removal.
+  speak_lock
   if [ "$(cat "$speak_pid_file" 2>/dev/null || true)" = "$$" ]; then rm --force "$speak_pid_file"; fi
 }
 trap finish EXIT
