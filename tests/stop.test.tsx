@@ -31,17 +31,31 @@ const buttonText = async (control: {
  * calls records each process the mod starts, in order.
  * The stop script returns stopLagMs after the speech process ended.
  * With firstSpawnFails, the first speech process ends with an error instead of an exit code.
+ * With startsLate, a stop does not reach the speech process until started() makes it report its start.
  */
 function playingBottoms(
   on: On,
   endDelayMs?: number,
   stopLagMs = 0,
   firstSpawnFails = false,
-): { calls: string[]; toasts: string[] } {
+  startsLate = false,
+): {
+  calls: string[];
+  toasts: string[];
+  started: () => void;
+  /** Runs one time, while the mod checks the engine before a speech. */
+  onCheck?: () => Promise<unknown>;
+} {
   const calls: string[] = [];
   const toasts: string[] = [];
   let release: (() => void)[] = [];
   let spawned = 0;
+  let started = (): void => {};
+  const world: ReturnType<typeof playingBottoms> = {
+    calls,
+    toasts,
+    started: () => started(),
+  };
   on("session.start", (_, e) => ({ cwd: e.cwd }));
   on("turn.start", (_, e) => ({ turnId: e.turnId }));
   on("turn.complete", (_, e) => ({ text: e.answer }));
@@ -71,6 +85,11 @@ function playingBottoms(
   });
   on("process.run", async (_, e) => {
     const argv = fromModRoot(e.argv);
+    if (argv.join(" ").includes("command -v") && world.onCheck) {
+      const check = world.onCheck;
+      world.onCheck = undefined;
+      await check();
+    }
     // The check for the player and the save of the reply are not a stop: they end no speech.
     if (argv.join(" ").includes("command -v") || argv[1] === SAVE_SCRIPT)
       return {
@@ -105,11 +124,18 @@ function playingBottoms(
     calls.push(`spawn ${fromModRoot(e.argv).join(" ")} <- ${e.input ?? ""}`);
     spawned += 1;
     const isFirst = spawned === 1;
-    await new Promise<void>((done) => release.push(done));
+    if (startsLate)
+      await new Promise<void>((done) => {
+        started = done;
+      });
+    const end = new Promise<void>((done) => release.push(done));
+    if (startsLate)
+      yield { stream: "stderr", text: "speak-wrapper: started\n" };
+    await end;
     if (firstSpawnFails && isFirst) return { deny: "pw-play: no audio device" };
     return { value: { code: 143, signal: null } };
   });
-  return { calls, toasts };
+  return world;
 }
 
 const STOP_RUN = "run bash /mod/scripts/speak-stop.sh";
@@ -161,6 +187,51 @@ test("a reload of the mod while a reply speaks stops the speech, and the control
   expect(await buttonText(control)).toBe(SPEAKER);
   expect(calls).toEqual([STOP_RUN, spawnCall("Only block."), STOP_RUN]);
   expect(toasts).toEqual([]);
+  await control.unmount();
+});
+
+test("two presses close together start one speech", async ($, on) => {
+  const { calls } = playingBottoms(on);
+  await reply($, "t1", "b1", "Only block.");
+  const control = await $.ui.mount(row("b1", "Only block."));
+
+  await Promise.all([
+    control.press({ key: "speak" }),
+    control.press({ key: "speak" }),
+  ]);
+
+  expect(calls.filter((call) => call.startsWith("spawn"))).toHaveLength(1);
+  expect(await buttonText(control)).toBe(STOP);
+  await control.press({ key: "speak" });
+  expect(await buttonText(control)).toBe(SPEAKER);
+  await control.unmount();
+});
+
+test("a stop while a speech gets ready keeps it from starting", async ($, on) => {
+  const world = playingBottoms(on);
+  await reply($, "t1", "b1", "Only block.");
+  const control = await $.ui.mount(row("b1", "Only block."));
+
+  world.onCheck = () => speak($, "stop");
+  await speak($, "last");
+
+  expect(world.calls.filter((call) => call.startsWith("spawn"))).toEqual([]);
+  expect(await buttonText(control)).toBe(SPEAKER);
+  await control.unmount();
+});
+
+test("a stop before the wrapper wrote its pid file ends the speech when the wrapper reports its start", async ($, on) => {
+  const { calls, started } = playingBottoms(on, undefined, 0, false, true);
+  await reply($, "t1", "b1", "Only block.");
+  const control = await $.ui.mount(row("b1", "Only block."));
+  await control.press({ key: "speak" });
+  await control.press({ key: "speak" });
+  const before = calls.length;
+
+  started();
+  await speechEnd();
+
+  expect(calls.slice(before)).toEqual([STOP_RUN]);
   await control.unmount();
 });
 

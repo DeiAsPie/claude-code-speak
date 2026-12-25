@@ -180,6 +180,23 @@ wait "$new" 2>/dev/null || true
 pass "SPEECH-12: a TERM sent only to the wrapper also ends Piper and the player (pids $kids)"
 [ ! -e "$pid_file" ] && pass "the wrapper removed its own pid file" || fail "the pid file is still there"
 
+log "== 4. A new wrapper ends an old one by itself, also when no stop ran between them"
+start "Older reply."
+older=$started
+older_kids="$(pgrep --parent "$older" | tr '\n' ' ' || true)"
+start "Newer reply."
+newer=$started
+# shellcheck disable=SC2086 # the pids are separate words
+expect_chain_end SPEECH-1 "$older" $older_kids
+wait "$older" 2>/dev/null || true
+# shellcheck disable=SC2310 # the function only answers yes or no
+running "$newer" || fail "SPEECH-1: the newer wrapper $newer does not run"
+[[ "$(cat "$pid_file" || true)" = "$newer" ]] || fail "SPEECH-1: the pid file does not hold the newer wrapper"
+bash "$mod/scripts/speak-stop.sh"
+expect_chain_end SPEECH-1 "$newer"
+wait "$newer" 2>/dev/null || true
+pass "SPEECH-1: two starts with no stop between them leave one speech"
+
 log "== 5. At exit the wrapper keeps a pid file that holds another pid"
 start "Third reply."
 third=$started

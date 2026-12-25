@@ -7,6 +7,20 @@ speak_run_dir="${XDG_RUNTIME_DIR:-/tmp}/speak-reply"
 # shellcheck disable=SC2034 # read by the scripts that source this file
 speak_pid_file="$speak_run_dir/pid"
 
+# One script at a time reads and changes the pid file. The lock ends with speak_unlock, or with the script.
+# With no flock program, or after 5 seconds, the script goes on without the lock.
+speak_lock() {
+  exec 9> "$speak_run_dir/lock"
+  flock --wait 5 9 2> /dev/null || true
+}
+speak_unlock() { exec 9>&-; }
+
+# End a wrapper: first its children, the engine and the player, then the wrapper itself.
+speak_end_wrapper() {
+  pkill --parent "$1" || true
+  kill "$1" 2> /dev/null || true
+}
+
 # True when the argument holds only digits. "-1" would make kill and pkill reach every process of the user.
 speak_is_plain_id() {
   case "$1" in

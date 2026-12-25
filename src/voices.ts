@@ -48,6 +48,8 @@ export const phononFailure = (voice: string): string =>
 
 /** The start of the line that scripts/phonon-engine.sh writes when it downloads a voice. */
 export const DOWNLOAD_LINE = "phonon-engine: downloading the voice";
+/** The line that scripts/speak-wrapper.sh writes when its pid file is in place, so that a stop can find it. */
+export const STARTED_LINE = "speak-wrapper: started";
 /** The toast text while a voice downloads. */
 export const downloadMessage = (voice: string): string =>
   `Speak: the voice ${voice} downloads now. This happens only at its first use.`;
