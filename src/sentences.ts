@@ -27,9 +27,12 @@ export function onePiecePerLine(text: string): string {
   return pieces.join("\n");
 }
 
+/** Does the text hold a letter or a digit? The voice has nothing to say for a text with only symbols, and Phonon then fails. */
+export const hasWord = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
+
 /** The sentences of one line. A sentence ends at an end mark before a space and a capital letter or a digit. */
 const sentencesOf = (line: string): string[] =>
   line
     .trim()
     .split(/(?<=[.!?]["')\]]*)\s+(?=["'([]*[\p{Lu}\p{N}])/u)
-    .filter((sentence) => sentence !== "");
+    .filter(hasWord);

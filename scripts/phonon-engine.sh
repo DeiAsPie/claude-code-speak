@@ -87,6 +87,8 @@ make_audio() {
     [[ -n "$line" ]] || continue
     printf '%s\n' "$line" > "$work/line.txt"
     run ptts "${ptts_args[@]}" --file "$work/line.txt" --output "$work/part.wav"
+    # A line with nothing to say, such as a lone symbol, makes no audio. That is no failure of the voice.
+    if [[ "$code" != 0 ]] && grep --quiet 'nothing to synthesize' "$work/log"; then continue; fi
     if [[ "$code" != 0 && "$may_download" = yes ]]; then
       # The first use of a voice: get it with one online run that speaks a fixed word, then speak offline again.
       # The mod shows a message when it reads this line.

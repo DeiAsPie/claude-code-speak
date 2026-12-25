@@ -133,3 +133,60 @@ test("Phonon gets a short first piece, then pieces of whole sentences, one on ea
     [first, `${other} ${other}`, `${other} Done.`].join("\n"),
   );
 });
+
+test("a lone slash is no folder name between two words, and joins two numbers", async ($, on) => {
+  const reply =
+    "Answer yes / no at 90 km / h for 3 / 4 of it. Look in / first.";
+  expect(await spoken($, on, reply)).toBe(
+    "Answer yes slash no at 90 km slash h for 3/4 of it.\nLook in root folder first.",
+  );
+});
+
+test("a comparison is spoken, and a tag is not", async ($, on) => {
+  const reply =
+    "Latency is < 100 ms and > 5 ms; if x<5 or y < z, open Settings > Privacy and close the <div> tag of Array<string>.";
+  expect(await spoken($, on, reply)).toBe(
+    "Latency is less than 100 milliseconds and greater than 5 milliseconds; if x less than 5 or y less than z, open Settings Privacy and close the div tag of Array string.",
+  );
+});
+
+test("two versions with a slash both stay", async ($, on) => {
+  const reply = "It runs on Python 3.11/3.12 and on v1.2/v1.3 of the tool.";
+  expect(await spoken($, on, reply)).toBe(
+    "It runs on Python 3.11/3.12 and on v1.2 v1.3 of the tool.",
+  );
+});
+
+test("the port of an address is no line number", async ($, on) => {
+  const reply = "Connect to 127.0.0.1:5432 or example.com:443, see main.rs:42.";
+  expect(await spoken($, on, reply)).toBe(
+    "Connect to 127.0.0.1 port 5432 or example.com port 443, see main.rs line 42.",
+  );
+});
+
+test("a line with only symbols is no piece of its own", async ($, on) => {
+  const long = `This sentence is long${" and it goes on".repeat(14)}.`;
+  const reply = `${long}\n\n(?)\n\n:)\n\n${long}`;
+  expect(await spoken($, on, reply)).toBe(`${long}\n${long}`);
+});
+
+test("a reply with no word starts no speech", async ($, on) => {
+  const seen = bottoms(on);
+  for (const [n, reply] of [":)", "\u{2B50}\u{2B50}", "-", "()"].entries()) {
+    await startTurn($, `t${n}`);
+    await $.session.append(append(`b${n}`, [text(reply)]));
+    await completeTurn($, `t${n}`);
+    const last = await $.ui.mount(row(`b${n}`, reply));
+    await last.press({ key: "speak" });
+    await last.unmount();
+  }
+  expect(seen.spawns).toEqual([]);
+  expect(seen.toasts).toEqual([]);
+});
+
+test("a long line of dashes or spaces is cleaned in a short time", async ($, on) => {
+  const start = Date.now();
+  const reply = `Before.\n${"-".repeat(8000)} a\nWide${" ".repeat(20000)}gap.`;
+  expect(await spoken($, on, reply)).toContain("Wide gap.");
+  expect(Date.now() - start).toBeLessThan(1000);
+});

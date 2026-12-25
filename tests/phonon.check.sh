@@ -55,6 +55,7 @@ if [[ "$voice" = New ]]; then
   if [[ -z "${HF_HUB_OFFLINE:-}" ]]; then : > "$FAKE/downloaded"; fi
   if [[ ! -e "$FAKE/downloaded" ]]; then echo "Error: File not found in local cache" >&2; exit 1; fi
 fi
+if [[ -n "${text:-}" ]] && ! grep --quiet '[[:alnum:]]' "$text"; then echo "Error: nothing to synthesize: the text is empty" >&2; exit 1; fi
 if [[ "$voice" = Slow ]]; then echo "$$" > "$FAKE/slow.pid"; exec sleep 300; fi
 { printf 'RIFF....WAVEfmt ....................data....'; cat "${text:-/dev/null}"; } > "$output"
 EOF
@@ -132,4 +133,12 @@ case "$online" in
   *' Ready.') pass "one online run, with the fixed word only" ;;
   *) fail "the online run is: $online" ;;
 esac
+log "== 8. A line that ptts cannot read is skipped, with no download"
+printf ':)\nOne.\n()\nTwo.' > "$work/text"
+: > "$work/ptts.args"
+"$engine" --model Trevor --input-file "$work/text" --length-scale 1 --output-raw > "$work/raw" 2> "$work/error" || fail "the exit code is $?"
+raw="$(cat "$work/raw")"
+expect_same $'One.\nTwo.' "$raw" "the audio is"
+if grep --quiet 'offline= ' "$work/ptts.args"; then fail "an online run started"; fi
+pass "the other lines play, and no online run starts"
 log "ALL CHECKS PASSED"
