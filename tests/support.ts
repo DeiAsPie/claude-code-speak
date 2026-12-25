@@ -201,6 +201,8 @@ export type Machine = {
   runs: string[];
   /** The fake disk: path to text. */
   disk: Map<string, string>;
+  /** The save script writes nothing, as on a full disk. */
+  isDiskFull?: boolean;
 };
 
 const RUN_OK = {
@@ -249,7 +251,7 @@ export function machine(
     if (e.argv.join(" ").includes("command -v")) return { value: RUN_OK };
     const argv = fromModRoot(e.argv);
     seen.runs.push(argv.join(" "));
-    if (argv[1] === SAVE_SCRIPT)
+    if (argv[1] === SAVE_SCRIPT && !seen.isDiskFull)
       seen.disk.set(String(argv[3]), e.init?.stdin ?? "");
     return { value: RUN_OK };
   });

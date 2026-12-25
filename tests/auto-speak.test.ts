@@ -95,6 +95,20 @@ test("/speak on keeps the value in the private state folder, with the value on s
   expect(seen.disk.get(AUTO_SPEAK_FILE)).toBe("on");
 });
 
+test("/speak on and /speak off tell when the value cannot be saved", async ($, on) => {
+  const seen = machine(on);
+  await reply($, "t1", "b1", "First reply.");
+  seen.isDiskFull = true;
+  expect(await speak($, "on")).toBe(
+    "Auto-speak could not be saved. It is still off.",
+  );
+
+  seen.disk.set(AUTO_SPEAK_FILE, "on");
+  expect(await speak($, "off")).toBe(
+    "Auto-speak could not be saved. It is still on.",
+  );
+});
+
 test("the kept value holds in a new session: auto-speak on from an earlier session speaks a finished turn", async ($, on) => {
   const seen = machine(on, { HOME });
   seen.disk.set(AUTO_SPEAK_FILE, "on");

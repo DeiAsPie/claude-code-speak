@@ -10,6 +10,7 @@ import {
   AUTO_SPEAK_OFF_TEXT,
   AUTO_SPEAK_ON_TEXT,
   NO_SAVED_REPLY_TEXT,
+  notSavedText,
   parseSpeakArgs,
   statusText,
   USAGE_TEXT,
@@ -60,11 +61,11 @@ async function run(
       return statusText(await getAutoSpeak($));
     case "on":
       await setAutoSpeak($, true);
-      return AUTO_SPEAK_ON_TEXT;
+      return (await getAutoSpeak($)) ? AUTO_SPEAK_ON_TEXT : notSavedText(false);
     case "off":
       await setAutoSpeak($, false);
       await stopSpeech($);
-      return AUTO_SPEAK_OFF_TEXT;
+      return (await getAutoSpeak($)) ? notSavedText(true) : AUTO_SPEAK_OFF_TEXT;
     case "usage":
       return USAGE_TEXT;
   }
