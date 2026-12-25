@@ -206,13 +206,13 @@ test("the mod does not read the old current, speed or no-rewrite files", async (
   }
 });
 
-test("with no settings, Phonon speaks with the voice Trevor", async ($, on) => {
+test("with no settings, Phonon speaks with its own default voice", async ($, on) => {
   const seen = bottoms(on);
   await pressAfterReply($);
 
   const argv = seen.spawns[0]?.argv ?? [];
   expect(valueAfter(argv, "--engine")).toBe("/mod/scripts/phonon-engine.sh");
-  expect(valueAfter(argv, "--model")).toBe("Trevor");
+  expect(valueAfter(argv, "--model")).toBe("default");
   expect(valueAfter(argv, "--sample-rate")).toBe("24000");
 });
 

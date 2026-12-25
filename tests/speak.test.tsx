@@ -55,7 +55,7 @@ test("one press speaks the entire reply through one engine process into the play
     "--engine",
     "/mod/scripts/phonon-engine.sh",
     "--model",
-    "Trevor",
+    "default",
     "--sample-rate",
     "24000",
     "--length-scale",

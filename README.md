@@ -109,7 +109,7 @@ Change the settings in `/config`, or with `claude plugin configure speak@claude-
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `engine` | `phonon` | The program that makes the voice: `phonon` or `piper`. |
-| `phononVoice` | `Trevor` | The voice when the engine is Phonon. See [Phonon voices](#phonon-voices). |
+| `phononVoice` | `default` | The voice when the engine is Phonon. `default` is the voice that Phonon itself uses. See [Phonon voices](#phonon-voices). |
 | `voice` | empty | The voice when the engine is Piper: the voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
 | `speechSpeed` | `1` | The speed as a factor: `1` is normal, `1.2` is 20% faster, `0.8` is 20% slower. The limits are `0.5` and `2`. Phonon goes only from about `0.8` to `1.2`. This setting replaces the older `speed` setting, where a lower value was faster. The mod ignores an old `speed` value. |
 | `maxChars` | `0` | Cut a long reply at a sentence end, and then say "The rest is on screen." `0` means no cut. |
@@ -125,7 +125,7 @@ In `/config`, the setting `phononVoice` is a list to pick from:
 | US | Trevor, Easton, Micah, Russell, Preston, Miles, Sterling | Zoey, Juniper, Everly, Harper, Hadley, Delia, Marlowe, Brooklyn |
 | British | Spencer, Alfie, Hugh, Edwin, Toby, Teddy, Reuben | Maeve, Freya, Pippa, Elodie-Rose, Imogen, Lottie, Bryony, Tilly |
 
-The list also has 12 character voices, such as Captain Silas Blackwater and The Snow Queen.
+The first item, `default`, is the voice that comes with the Phonon model. The list also has 12 character voices, such as Captain Silas Blackwater and The Snow Queen.
 You can hear a sample of each voice at https://huggingface.co/gradium/phonon-voices.
 
 ### Messages

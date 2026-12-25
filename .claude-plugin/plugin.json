@@ -34,8 +34,9 @@
     "phononVoice": {
       "type": "string",
       "title": "Phonon voice",
-      "description": "The voice when the engine is phonon. A new voice downloads at its first use",
+      "description": "The voice when the engine is phonon; default is the voice that Phonon itself uses. A new voice downloads at its first use",
       "options": [
+        "default",
         "Trevor",
         "Easton",
         "Micah",
@@ -79,7 +80,7 @@
         "Sir Bramwell",
         "Fairy Godmother"
       ],
-      "default": "Trevor"
+      "default": "default"
     },
     "voice": {
       "type": "string",

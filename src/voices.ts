@@ -31,8 +31,8 @@ export const parseEngine = (value: unknown): Engine =>
     ? "piper"
     : "phonon";
 
-/** The Phonon voice when the setting is empty. */
-export const PHONON_VOICE = "Trevor";
+/** The Phonon voice when the setting is empty: the voice that ships with the model, under the name that ptts gives it. */
+export const PHONON_VOICE = "default";
 /** The sample rate of all Phonon voices. */
 export const PHONON_SAMPLE_RATE = 24000;
 /** The exit code of scripts/phonon-engine.sh when Phonon fails. */
