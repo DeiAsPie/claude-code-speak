@@ -6,8 +6,9 @@
 # ptts writes its audio only when the whole text is ready. So each line of the file goes through its own ptts process,
 # and the next line is made while the audio of this one plays. The mod puts a few sentences on each line.
 #
-# ptts runs offline: nothing is downloaded, and no request leaves the machine.
-# Exit code 4: ptts failed, for example because the voice or the model was never downloaded.
+# ptts speaks offline. Only when the first line fails does it run online one time, to download the voice and the model.
+# That run speaks a fixed word, so the text of a reply is never part of an online run.
+# Exit code 4: ptts failed, also after the download.
 set -euo pipefail
 umask 077
 
@@ -67,22 +68,39 @@ trap finish EXIT
 trap 'trap "" TERM INT HUP; exit 143' TERM INT HUP
 work="$(mktemp --directory)"
 
+# Run one command and wait for it. Sets code to its exit code. The TERM trap of make_audio stops the child.
+run() {
+  "$@" > /dev/null 2> "$work/log" &
+  child=$!
+  code=0
+  wait "$child" || code=$?
+  child=''
+}
+
 # Make one WAV file for each line, in order. The file gets its final name when it is complete.
 # The file "end" tells that no more files come.
 make_audio() {
-  local number=0 line child=''
+  local number=0 line child='' code=0 may_download=yes
   trap 'if [[ -n "$child" ]]; then kill "$child" 2>/dev/null || true; fi; exit 143' TERM
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -n "$line" ]] || continue
     printf '%s\n' "$line" > "$work/line.txt"
-    ptts "${ptts_args[@]}" --file "$work/line.txt" --output "$work/part.wav" > /dev/null 2> "$work/log" &
-    child=$!
-    if ! wait "$child"; then
+    run ptts "${ptts_args[@]}" --file "$work/line.txt" --output "$work/part.wav"
+    if [[ "$code" != 0 && "$may_download" = yes ]]; then
+      # The first use of a voice: get it with one online run that speaks a fixed word, then speak offline again.
+      # The mod shows a message when it reads this line.
+      printf 'phonon-engine: downloading the voice %s\n' "$voice" >&2
+      run env --unset=HF_HUB_OFFLINE ptts "${ptts_args[@]}" --output "$work/part.wav" "Ready."
+      if [[ "$code" = 0 ]]; then
+        run ptts "${ptts_args[@]}" --file "$work/line.txt" --output "$work/part.wav"
+      fi
+    fi
+    if [[ "$code" != 0 ]]; then
       tail --lines=3 "$work/log" >&2
       : > "$work/end"
       return 4
     fi
-    child=''
+    may_download=''
     mv "$work/part.wav" "$work/$number.wav"
     number=$((number + 1))
   done < "$text_file"

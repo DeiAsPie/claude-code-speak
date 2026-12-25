@@ -2,7 +2,7 @@ import type { EngineInterface, PluginOptions } from "claude-code";
 import type { SpeechPlan } from "../src/voices";
 import {
   chooseVoice,
-  isPiperVoice,
+  downloadMessage,
   PHONON_MESSAGE,
   PHONON_SAMPLE_RATE,
   PHONON_VOICE,
@@ -14,7 +14,6 @@ import {
   phononFailure,
   piperMessage,
   piperPath,
-  piperVoiceMessage,
   voiceDir,
   voiceMessage,
   voiceNames,
@@ -25,7 +24,7 @@ export type Planned =
   | { ok: true; plan: SpeechPlan }
   | { ok: false; message: string };
 
-/** Make the speech plan from the settings, after a check that the engine and the player are installed. No voice is downloaded. */
+/** Make the speech plan from the settings, after a check that the engine and the player are installed. */
 export async function speechPlan(
   $: EngineInterface,
   options: PluginOptions,
@@ -39,16 +38,14 @@ export async function speechPlan(
   return planned;
 }
 
-/** The plan for Phonon. Phonon itself knows its voices, so an unknown voice shows only when it speaks. */
+/** The plan for Phonon. The engine script downloads the voice at its first use. */
 async function phononPlan(
   $: EngineInterface,
   options: PluginOptions,
 ): Promise<Planned> {
-  const voice = String(options.voice ?? "").trim() || PHONON_VOICE;
+  const voice = String(options.phononVoice ?? "").trim() || PHONON_VOICE;
   if (!(await isOnPath($, "ptts")))
     return { ok: false, message: PHONON_MESSAGE };
-  if (isPiperVoice(voice))
-    return { ok: false, message: piperVoiceMessage(voice) };
 
   return {
     ok: true,
@@ -59,6 +56,7 @@ async function phononPlan(
       speed: parseSpeed(options.speed),
       isLineByLine: true,
       failure: phononFailure(voice),
+      download: downloadMessage(voice),
     },
   };
 }

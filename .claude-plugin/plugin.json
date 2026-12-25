@@ -20,23 +20,77 @@
     "claude-code": ">=2.1.337"
   },
   "types": "./types/index.d.ts",
+  "network": {
+    "hosts": ["huggingface.co", "*.hf.co"]
+  },
   "userConfig": {
     "engine": {
       "type": "string",
       "title": "Engine",
-      "description": "The voice engine: phonon or piper",
-      "default": "phonon"
+      "description": "The program that makes the voice",
+      "default": "phonon",
+      "options": ["phonon", "piper"]
+    },
+    "phononVoice": {
+      "type": "string",
+      "title": "Phonon voice",
+      "description": "The voice when the engine is phonon. A new voice downloads at its first use",
+      "options": [
+        "Trevor",
+        "Easton",
+        "Micah",
+        "Russell",
+        "Preston",
+        "Miles",
+        "Sterling",
+        "Spencer",
+        "Alfie",
+        "Hugh",
+        "Edwin",
+        "Toby",
+        "Teddy",
+        "Reuben",
+        "Zoey",
+        "Juniper",
+        "Everly",
+        "Harper",
+        "Hadley",
+        "Delia",
+        "Marlowe",
+        "Brooklyn",
+        "Maeve",
+        "Freya",
+        "Pippa",
+        "Elodie-Rose",
+        "Imogen",
+        "Lottie",
+        "Bryony",
+        "Tilly",
+        "Captain Silas Blackwater",
+        "Morwenna of the Deep",
+        "Old Mortlake",
+        "Azgorath",
+        "Fennick the Young Elf",
+        "The Thing Under the Stairs",
+        "Vyrmathrax the Ancient",
+        "Grub the Ogre",
+        "Master Aldric",
+        "The Snow Queen",
+        "Sir Bramwell",
+        "Fairy Godmother"
+      ],
+      "default": "Trevor"
     },
     "voice": {
       "type": "string",
-      "title": "Voice",
-      "description": "Phonon: a voice name, empty means Trevor. Piper: a voice file name without .onnx, empty means the first voice found",
+      "title": "Piper voice",
+      "description": "The voice when the engine is piper: a voice file name without .onnx; empty means the first voice found",
       "default": ""
     },
     "speed": {
       "type": "number",
       "title": "Speed",
-      "description": "Length scale; 1.0 is normal, below 1.0 is faster",
+      "description": "1 is normal, 0.8 is faster, 1.2 is slower",
       "default": 1
     },
     "maxChars": {

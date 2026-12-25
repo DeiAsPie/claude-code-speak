@@ -16,6 +16,8 @@ export type SpeechPlan = {
   isLineByLine: boolean;
   /** The toast text when the engine itself fails (exit code ENGINE_FAILED). */
   failure?: string;
+  /** The toast text while the engine downloads the voice. */
+  download?: string;
 };
 
 /** The voice engines, by the value of the engine setting. */
@@ -29,7 +31,7 @@ export const parseEngine = (value: unknown): Engine =>
     ? "piper"
     : "phonon";
 
-/** The Phonon voice when the voice setting is empty. */
+/** The Phonon voice when the setting is empty. */
 export const PHONON_VOICE = "Trevor";
 /** The sample rate of all Phonon voices. */
 export const PHONON_SAMPLE_RATE = 24000;
@@ -40,17 +42,15 @@ export const ENGINE_FAILED = 4;
 export const PHONON_MESSAGE =
   "Speak: Phonon (the program ptts) is not found. Install it, or set the engine setting to piper.";
 
-/** The toast text when the voice setting holds a Piper voice, such as en_US-mike-medium, but the engine is Phonon. */
-export const piperVoiceMessage = (voice: string): string =>
-  `Speak: "${voice}" is a Piper voice. Set the voice setting to a Phonon voice, such as ${PHONON_VOICE}, or set the engine setting to piper.`;
-
-/** Does the name have the form of a Piper voice: language, region, name, quality? */
-export const isPiperVoice = (voice: string): boolean =>
-  /^[a-z]{2,3}_[A-Z]{2}-/.test(voice);
-
-/** The toast text when Phonon fails. The usual cause is a voice that was never downloaded. */
+/** The toast text when Phonon fails, also after a try to download the voice. */
 export const phononFailure = (voice: string): string =>
-  `Speak: Phonon could not speak with the voice "${voice}". Download the voice one time, as the README shows, and check its name.`;
+  `Speak: Phonon could not speak with the voice "${voice}". A new voice needs a network connection at its first use.`;
+
+/** The start of the line that scripts/phonon-engine.sh writes when it downloads a voice. */
+export const DOWNLOAD_LINE = "phonon-engine: downloading the voice";
+/** The toast text while a voice downloads. */
+export const downloadMessage = (voice: string): string =>
+  `Speak: the voice ${voice} downloads now. This happens only at its first use.`;
 
 /** The sample rate when the voice settings file does not give one. */
 export const DEFAULT_SAMPLE_RATE = 22050;

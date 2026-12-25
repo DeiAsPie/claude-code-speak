@@ -6,7 +6,7 @@ Under the last block of each finished reply, the mod shows a speaker control.
 Press it to hear the whole reply. Press it again to stop.
 Nothing speaks until you ask, unless you switch auto-speak on.
 
-The reply text stays on your machine. The mod calls no model and no service.
+The reply text stays on your machine. The mod uses the network only to download a Phonon voice at its first use.
 
 ## What you need
 
@@ -14,7 +14,7 @@ The reply text stays on your machine. The mod calls no model and no service.
 - Linux with PipeWire. The mod plays audio with `pw-play`.
 - `bash` and `pkill` (procps).
 - A Nerd Font, version 3 or later, in your terminal for the default glyphs. Without one, set plain glyphs (see [Glyphs](#glyphs)).
-- Phonon (the program `ptts`) on your `PATH`, with its model and one voice downloaded. Or Piper, with one or more Piper voices.
+- Phonon (the program `ptts`) on your `PATH`. Or Piper, with one or more Piper voices.
 
 ## Install Phonon
 
@@ -24,14 +24,8 @@ Phonon is the default engine. Install the `ptts` program from the Homebrew sourc
 brew install gradium-ai/tap/ptts
 ```
 
-Then download the model and the voice one time. This command also makes a short test file:
-
-```sh
-ptts --lang en --quant q8 --voice Trevor --output /tmp/phonon-test.wav "Phonon is ready."
-```
-
-The mod runs `ptts` offline, so it does not download a voice. Do the download again for each new voice.
-`ptts --list-voices` shows all voices. Use a voice with the language `en`.
+The model (about 65 MB) and each voice download at their first use, and a toast tells you. That first speech starts later.
+The mod uses the network only for this download, from huggingface.co. The text of a reply is never part of it. All other speech runs offline.
 The default model, Phonon 31M, has the Apache 2.0 licence.
 
 ## Install Piper
@@ -49,7 +43,7 @@ uv tool install piper-tts
 ## Install a Piper voice
 
 A voice is two files: `<voice>.onnx` and `<voice>.onnx.json`.
-Put both files in `~/.local/share/piper-voices`. The mod does not download voices.
+Put both files in `~/.local/share/piper-voices`. The mod does not download Piper voices.
 You can find voices at https://huggingface.co/rhasspy/piper-voices.
 This example gets the `en_US-lessac-medium` voice:
 
@@ -114,16 +108,31 @@ Change the settings in `/config`, or with `claude plugin configure speak@claude-
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `engine` | `phonon` | The voice engine: `phonon` or `piper`. |
-| `voice` | empty | With Phonon: the voice name. Empty means `Trevor`. With Piper: the voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
-| `speed` | `1` | The length scale. `1.0` is normal. A value below `1.0` is faster. Phonon goes no faster than about `0.8`. |
+| `engine` | `phonon` | The program that makes the voice: `phonon` or `piper`. |
+| `phononVoice` | `Trevor` | The voice when the engine is Phonon. See [Phonon voices](#phonon-voices). |
+| `voice` | empty | The voice when the engine is Piper: the voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
+| `speed` | `1` | `1` is normal, `0.8` is faster, `1.2` is slower. Phonon goes no faster than about `0.8`. Piper takes the value as its length scale. |
 | `maxChars` | `0` | Cut a long reply at a sentence end, and then say "The rest is on screen." `0` means no cut. |
 | `glyph` | U+F057E, `nf-md-volume_high` | The glyph before the word `Speak` on the speaker control. Empty means the plain Unicode glyph 🔊. |
 | `stopGlyph` | U+F04DB, `nf-md-stop` | The glyph before the word `Stop` on the speaker control while speech plays. Empty means the plain Unicode glyph ⏹. |
 
+### Phonon voices
+
+In `/config`, the setting `phononVoice` is a list to pick from:
+
+| Accent | Male | Female |
+| --- | --- | --- |
+| US | Trevor, Easton, Micah, Russell, Preston, Miles, Sterling | Zoey, Juniper, Everly, Harper, Hadley, Delia, Marlowe, Brooklyn |
+| British | Spencer, Alfie, Hugh, Edwin, Toby, Teddy, Reuben | Maeve, Freya, Pippa, Elodie-Rose, Imogen, Lottie, Bryony, Tilly |
+
+The list also has 12 character voices, such as Captain Silas Blackwater and The Snow Queen.
+You can hear a sample of each voice at https://huggingface.co/gradium/phonon-voices.
+
+### Messages
+
 If the engine, the Piper voice or `pw-play` is missing, the mod shows a toast and does not speak.
 
-If Phonon cannot speak, for example because its voice was never downloaded, a toast names the voice. Two more toasts show a failed speech. If the speech process cannot start, the toast says that the speech did not start, and gives the reason. If the wrapper script ends with an error code, the toast says that the speech stopped with an error, and gives the code. A stop by you shows no toast.
+If Phonon cannot speak, for example because a new voice cannot download, a toast names the voice. Two more toasts show a failed speech. If the speech process cannot start, the toast says that the speech did not start, and gives the reason. If the wrapper script ends with an error code, the toast says that the speech stopped with an error, and gives the code. A stop by you shows no toast.
 
 ## Glyphs
 

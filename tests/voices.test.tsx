@@ -217,8 +217,8 @@ test("with no settings, Phonon speaks with the voice Trevor", async ($, on) => {
 });
 
 test(
-  "the voice setting names the Phonon voice",
-  { options: { voice: "Spencer" } },
+  "the Phonon voice setting names the voice, and a Piper voice stays without effect",
+  { options: { phononVoice: "Spencer", voice: "en_US-mike-medium" } },
   async ($, on) => {
     const seen = bottoms(on);
     await pressAfterReply($);
@@ -238,29 +238,31 @@ test("a missing Phonon shows a clear toast and starts no process", async ($, on)
 });
 
 test(
-  "a Piper voice with the engine Phonon shows a clear toast and starts no process",
-  { options: { voice: "en_US-mike-medium" } },
-  async ($, on) => {
-    const seen = bottoms(on);
-    await pressAfterReply($);
-
-    expect(seen.spawns).toEqual([]);
-    expect(seen.toasts).toEqual([
-      'Speak: "en_US-mike-medium" is a Piper voice. Set the voice setting to a Phonon voice, such as Trevor, or set the engine setting to piper.',
-    ]);
-  },
-);
-
-test(
   "a failure of Phonon shows how to repair it",
-  { options: { voice: "Spencer" } },
+  { options: { phononVoice: "Spencer" } },
   async ($, on) => {
     const seen = bottoms(on, { spawnCode: 4 });
     await pressAfterReply($);
     await speechEnd();
 
     expect(seen.toasts).toEqual([
-      'Speak: Phonon could not speak with the voice "Spencer". Download the voice one time, as the README shows, and check its name.',
+      'Speak: Phonon could not speak with the voice "Spencer". A new voice needs a network connection at its first use.',
+    ]);
+  },
+);
+
+test(
+  "a voice that downloads shows a toast, one time",
+  { options: { phononVoice: "Hugh" } },
+  async ($, on) => {
+    const seen = bottoms(on, {
+      spawnErrors: "phonon-engine: downloading the voice Hugh\n",
+    });
+    await pressAfterReply($);
+    await speechEnd();
+
+    expect(seen.toasts).toEqual([
+      "Speak: the voice Hugh downloads now. This happens only at its first use.",
     ]);
   },
 );

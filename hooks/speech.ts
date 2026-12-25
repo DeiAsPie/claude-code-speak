@@ -4,7 +4,7 @@ import { atom, read, update } from "claude-code";
 import { prepareSpeech } from "../src/prepare";
 import { onePiecePerLine } from "../src/sentences";
 import type { SpeechPlan } from "../src/voices";
-import { ENGINE_FAILED, PLAYER } from "../src/voices";
+import { DOWNLOAD_LINE, ENGINE_FAILED, PLAYER } from "../src/voices";
 import type { Speaking } from "../types";
 import { speechPlan } from "./voices";
 
@@ -88,7 +88,11 @@ export async function startSpeech(
     try {
       const child = $.process.spawn(request);
       let step = await child.next();
-      while (!step.done) step = await child.next();
+      while (!step.done) {
+        if (planned.plan.download && step.value.text.includes(DOWNLOAD_LINE))
+          $.ui.toast(planned.plan.download);
+        step = await child.next();
+      }
       const { code } = step.value;
       // Code 143 is the TERM trap of the wrapper: a stop, not a failure.
       // A speech that nobody stopped and that ends with another non-zero code failed.

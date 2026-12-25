@@ -27,6 +27,8 @@ export type World = {
   hasPlayer?: boolean;
   /** The reason a speech process cannot start: the spawn is refused with it, so its first pull fails with the reason. */
   spawnError?: string;
+  /** What the speech process writes on standard error. */
+  spawnErrors?: string;
   /** The exit code of the speech process; 0 when left out. */
   spawnCode?: number;
 };
@@ -152,10 +154,11 @@ export function bottoms(on: On, world: World = {}): Seen {
     seen.toasts.push(String((e as { text?: unknown }).text));
     return { value: undefined };
   });
-  // biome-ignore lint/correctness/useYield: the process.spawn hook must be a generator that returns the result and yields nothing.
   on("process.spawn", async function* (_, e) {
     seen.spawns.push({ argv: fromModRoot(e.argv), input: e.input });
     if (world.spawnError !== undefined) return { deny: world.spawnError };
+    if (world.spawnErrors !== undefined)
+      yield { stream: "stderr", text: world.spawnErrors };
     return { value: { code: world.spawnCode ?? 0, signal: null } };
   });
   return seen;

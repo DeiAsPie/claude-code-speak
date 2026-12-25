@@ -39,7 +39,8 @@ mkdir --parents "$HOME" "$work/bin" "$XDG_RUNTIME_DIR" "$TMPDIR"
 cat > "$work/bin/ptts" <<'EOF'
 #!/usr/bin/env bash
 # Fake ptts: record the arguments, then write a WAV with a header of 44 bytes and the text as its audio.
-# The voice Nobody fails, as an unknown voice does. The voice Slow never ends by itself.
+# The voice Nobody fails, as an unknown voice does. The voice New works only after one online run, as a voice
+# that is not downloaded does. The voice Slow never ends by itself.
 printf 'offline=%s %s\n' "${HF_HUB_OFFLINE:-}" "$*" >> "$FAKE/ptts.args"
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
@@ -50,8 +51,12 @@ while [[ "$#" -gt 0 ]]; do
   shift
 done
 if [[ "$voice" = Nobody ]]; then echo "Error: no voice 'Nobody'" >&2; exit 1; fi
+if [[ "$voice" = New ]]; then
+  if [[ -z "${HF_HUB_OFFLINE:-}" ]]; then : > "$FAKE/downloaded"; fi
+  if [[ ! -e "$FAKE/downloaded" ]]; then echo "Error: File not found in local cache" >&2; exit 1; fi
+fi
 if [[ "$voice" = Slow ]]; then echo "$$" > "$FAKE/slow.pid"; exec sleep 300; fi
-{ printf 'RIFF....WAVEfmt ....................data....'; cat "$text"; } > "$output"
+{ printf 'RIFF....WAVEfmt ....................data....'; cat "${text:-/dev/null}"; } > "$output"
 EOF
 cat > "$work/bin/pw-play" <<'EOF'
 #!/usr/bin/env bash
@@ -115,4 +120,16 @@ error="$("$engine" --model Trevor 2>&1 > /dev/null)" || code=$?
 lines="$(printf '%s\n' "$error" | wc --lines)"
 [[ "$code" = 2 && "$lines" = 1 ]] || fail "exit code $code: $error"
 pass "exit code 2"
+log "== 7. A new voice downloads one time, and the online run does not hold the text of the reply"
+: > "$work/ptts.args"
+"$engine" --model New --input-file "$work/text" --length-scale 1 --output-raw > "$work/raw" 2> "$work/error"
+raw="$(cat "$work/raw")"
+expect_same $'One.\nTwo.\nThree.' "$raw" "the audio is"
+grep --quiet "phonon-engine: downloading the voice New" "$work/error" || fail "no line tells about the download"
+online="$(grep 'offline= ' "$work/ptts.args")"
+case "$online" in
+  *--file* | *$'\n'*) fail "the online run is: $online" ;;
+  *' Ready.') pass "one online run, with the fixed word only" ;;
+  *) fail "the online run is: $online" ;;
+esac
 log "ALL CHECKS PASSED"
