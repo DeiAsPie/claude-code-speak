@@ -37,7 +37,7 @@ function speechRequest(plan: SpeechPlan, text: string, wrapper: string) {
       "--sample-rate",
       String(plan.sampleRate),
       "--length-scale",
-      String(plan.speed),
+      String(plan.lengthScale),
       "--player",
       PLAYER,
     ],

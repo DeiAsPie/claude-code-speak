@@ -79,7 +79,7 @@ if grep --quiet duration_delta "$work/ptts.args"; then fail "the normal speed se
 pass "three lines, in order, offline, at the normal speed"
 
 log "== 2. The length scale becomes the duration_delta of Phonon, in its safe range"
-for pair in 0.9=-0.20 0.8=-0.40 0.3=-0.40 1.1=0.14 3=0.40; do
+for pair in 0.9=-0.20 0.8=-0.40 0.3=-0.40 1.1=0.20 3=0.50; do
   : > "$work/ptts.args"
   "$engine" --model Trevor --input-file "$work/text" --length-scale "${pair%%=*}" --output-raw > /dev/null
   grep --quiet -- "--condition duration_delta=${pair#*=} " "$work/ptts.args" || fail "scale ${pair%%=*} does not give ${pair#*=}"

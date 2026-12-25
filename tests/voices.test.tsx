@@ -108,7 +108,7 @@ test("a missing player shows a clear toast and starts no process", async ($, on)
   ]);
 });
 
-test("the speed setting is the length scale, 1.0 by default", async ($, on) => {
+test("the normal speed gives the normal length", async ($, on) => {
   const seen = bottoms(on);
   await pressAfterReply($);
 
@@ -119,8 +119,8 @@ test("the speed setting is the length scale, 1.0 by default", async ($, on) => {
 });
 
 test(
-  "a speed setting of 0.8 goes to Piper as the length scale",
-  { options: { engine: "piper", speed: 0.8 } },
+  "a speed of 1.25 makes the audio shorter: 0.8 of the normal length",
+  { options: { engine: "piper", speechSpeed: 1.25 } },
   async ($, on) => {
     const seen = bottoms(on);
     await pressAfterReply($);
@@ -264,5 +264,29 @@ test(
     expect(seen.toasts).toEqual([
       "Speak: the voice Hugh downloads now. This happens only at its first use.",
     ]);
+  },
+);
+
+test(
+  "a speed of 0.8 makes the audio longer: 1.25 of the normal length",
+  { options: { speechSpeed: 0.8 } },
+  async ($, on) => {
+    const seen = bottoms(on);
+    await pressAfterReply($);
+
+    expect(valueAfter(seen.spawns[0]?.argv ?? [], "--length-scale")).toBe(
+      "1.25",
+    );
+  },
+);
+
+test(
+  "the old speed setting, where 0.8 was faster, has no effect",
+  { options: { speed: 0.8 } },
+  async ($, on) => {
+    const seen = bottoms(on);
+    await pressAfterReply($);
+
+    expect(valueAfter(seen.spawns[0]?.argv ?? [], "--length-scale")).toBe("1");
   },
 );

@@ -3,6 +3,7 @@ import type { SpeechPlan } from "../src/voices";
 import {
   chooseVoice,
   downloadMessage,
+  lengthScale,
   PHONON_MESSAGE,
   PHONON_SAMPLE_RATE,
   PHONON_VOICE,
@@ -10,7 +11,6 @@ import {
   PLAYER_MESSAGE,
   parseEngine,
   parseSampleRate,
-  parseSpeed,
   phononFailure,
   piperMessage,
   piperPath,
@@ -53,7 +53,7 @@ async function phononPlan(
       engine: `${$.plugin.root}/scripts/phonon-engine.sh`,
       model: voice,
       sampleRate: PHONON_SAMPLE_RATE,
-      speed: parseSpeed(options.speed),
+      lengthScale: lengthScale(options.speechSpeed),
       isLineByLine: true,
       failure: phononFailure(voice),
       download: downloadMessage(voice),
@@ -93,7 +93,7 @@ async function piperPlan(
       engine: piper,
       model,
       sampleRate: parseSampleRate(settings),
-      speed: parseSpeed(options.speed),
+      lengthScale: lengthScale(options.speechSpeed),
       isLineByLine: false,
     },
   };

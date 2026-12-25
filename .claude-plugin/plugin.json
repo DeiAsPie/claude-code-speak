@@ -87,11 +87,13 @@
       "description": "The voice when the engine is piper: a voice file name without .onnx; empty means the first voice found",
       "default": ""
     },
-    "speed": {
+    "speechSpeed": {
       "type": "number",
       "title": "Speed",
-      "description": "1 is normal, 0.8 is faster, 1.2 is slower",
-      "default": 1
+      "description": "1 is normal, 1.2 is 20% faster, 0.8 is 20% slower. Phonon goes from about 0.8 to 1.2",
+      "default": 1,
+      "min": 0.5,
+      "max": 2
     },
     "maxChars": {
       "type": "number",

@@ -41,12 +41,13 @@ export HF_HUB_OFFLINE=1
 threads="$(nproc)"
 if [[ "$threads" -gt 8 ]]; then threads=8; fi
 ptts_args=(--lang en --quant q8 --threads "$threads" --voice "$voice")
-# Phonon sets the speed with duration_delta, not with a length scale. Measured with the voice Trevor:
-# a delta of -0.4 gives 0.81 of the normal length, and 0.3 gives 1.23. A larger delta makes the speech less reliable.
+# Phonon sets the speed with duration_delta, not with a length scale. Measured with the voices Trevor and
+# Spencer, two times the change of the length gives nearly the wanted speed: 1.2 gives 1.19 to 1.22, 0.8 gives 0.81 to 0.83.
+# The limits are a speed of 0.8 and about 1.2, because a larger delta makes the speech less reliable.
 delta="$(LC_ALL=C awk -v scale="$scale" 'BEGIN {
-  delta = (scale - 1) * (scale < 1 ? 2 : 1.4)
+  delta = (scale - 1) * 2
   if (delta < -0.4) delta = -0.4
-  if (delta > 0.4) delta = 0.4
+  if (delta > 0.5) delta = 0.5
   printf "%.2f", delta
 }')"
 case "$delta" in

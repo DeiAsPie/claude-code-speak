@@ -10,8 +10,8 @@ export type SpeechPlan = {
   /** The voice for the engine: the model file of a Piper voice, or the name of a Phonon voice. */
   model: string;
   sampleRate: number;
-  /** The length scale: 1 is normal, below 1 is faster. */
-  speed: number;
+  /** The length of the audio: 1 is normal, below 1 is shorter, so faster. */
+  lengthScale: number;
   /** Does the engine make one line at a time? Then the text goes to it in short pieces. */
   isLineByLine: boolean;
   /** The toast text when the engine itself fails (exit code ENGINE_FAILED). */
@@ -121,8 +121,13 @@ export const PLAYER = "pw-play";
 /** The toast text when the player is missing. */
 export const PLAYER_MESSAGE = `Speak: the player ${PLAYER} is not found. Install the PipeWire tools to hear a reply.`;
 
-/** The Piper length scale from the speed setting: a number above 0, else 1.0. */
-export function parseSpeed(value: unknown): number {
-  const speed = Number(value);
-  return Number.isFinite(speed) && speed > 0 ? speed : 1;
+/**
+ * The length scale of the engines from the speed setting. The speed is a factor, as in a video player: 1.2 is 20% faster.
+ * The length scale is the opposite: the length of the audio. A speed that is no number above 0 gives the normal length.
+ */
+export function lengthScale(speechSpeed: unknown): number {
+  const speed = Number(speechSpeed);
+  return Number.isFinite(speed) && speed > 0
+    ? Math.round(1000 / speed) / 1000
+    : 1;
 }

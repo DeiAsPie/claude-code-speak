@@ -111,7 +111,7 @@ Change the settings in `/config`, or with `claude plugin configure speak@claude-
 | `engine` | `phonon` | The program that makes the voice: `phonon` or `piper`. |
 | `phononVoice` | `Trevor` | The voice when the engine is Phonon. See [Phonon voices](#phonon-voices). |
 | `voice` | empty | The voice when the engine is Piper: the voice file name without `.onnx`. Empty means the first voice in the voice folder, in sort order. |
-| `speed` | `1` | `1` is normal, `0.8` is faster, `1.2` is slower. Phonon goes no faster than about `0.8`. Piper takes the value as its length scale. |
+| `speechSpeed` | `1` | The speed as a factor: `1` is normal, `1.2` is 20% faster, `0.8` is 20% slower. The limits are `0.5` and `2`. Phonon goes only from about `0.8` to `1.2`. This setting replaces the older `speed` setting, where a lower value was faster. The mod ignores an old `speed` value. |
 | `maxChars` | `0` | Cut a long reply at a sentence end, and then say "The rest is on screen." `0` means no cut. |
 | `glyph` | U+F057E, `nf-md-volume_high` | The glyph before the word `Speak` on the speaker control. Empty means the plain Unicode glyph 🔊. |
 | `stopGlyph` | U+F04DB, `nf-md-stop` | The glyph before the word `Stop` on the speaker control while speech plays. Empty means the plain Unicode glyph ⏹. |
